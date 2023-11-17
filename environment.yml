@@ -1,0 +1,11 @@
+name: libtcpy-dev
+channels:
+- conda-forge
+dependencies:
+- attrs
+- bear
+- hatch
+- pre-commit
+- pybind11
+- python=3.12
+- python-clang

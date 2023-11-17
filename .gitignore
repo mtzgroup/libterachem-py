@@ -1,0 +1,15 @@
+/src/*
+!/src/lib.cpp
+!/src/util.hpp
+
+/terachem/*
+!/terachem/__init__.pyi
+
+__pycache__/
+.*cache/
+
+/build/
+/dist/
+*.so
+
+/compile_commands.json

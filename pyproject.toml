@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "libterachem-py"
+version = "0.0.1"
+description = ''
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [
+  { name = "Harry Zhang", email = "zhar@stanford.edu" },
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: C++",
+  #"Programming Language :: Python :: 3.10",
+  #"Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+  "numpy",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["terachem", "terachem_util"]
+artifacts = [
+  "*.pyi",
+]
+reproducible = false
+hooks.custom = {}  # hatch_build.py handles the .so file
+
+[tool.hatch.envs.default]
+dependencies = [
+  "pytest",
+  "ruff",
+]
+[tool.hatch.envs.default.scripts]
+test = 'PYTHONPATH="$PWD:$PYTHONPATH" pytest {args:tests}'
+fmt = "ruff format ."
+
+[[tool.hatch.envs.all.matrix]]
+python = ["3.12"]
