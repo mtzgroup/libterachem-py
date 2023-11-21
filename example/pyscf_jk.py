@@ -27,16 +27,18 @@ with (
     use_gpubox([0]),
     use(intbox),
 ):
-    nao = populate_basis_shells(basis, atm_names)
+    nao, bi = populate_basis_shells(basis, atm_names)
     intbox.update_coors(pq_thre, coords / Bohr)
 
     def get_jk(mol, dm, *args, **kwargs):
+        # PySCF represents quantities in spherical basis
+        dm = bi.spherical_to_cartesian_rank2(dm)
         # zero out, since intbox accumulates
         j, k = np.zeros_like(dm), np.zeros_like(dm)
         print(f"density matrix {dm.shape}: {dm.ravel()}")
         intbox.j_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm, j)
         intbox.k_fock_sym(0.0, threspdp, 1.0, 0.0, 0.0, dm, k)
-        return j, k
+        return bi.cartesian_to_spherical_rank2(j), bi.cartesian_to_spherical_rank2(k)
 
     mol = gto.M(atom=list(zip(atm_names, coords)), basis=basis)
     # PySCF HF reference

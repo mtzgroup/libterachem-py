@@ -12,7 +12,7 @@ def test_overlap():
     pq_thre = 1e-15
 
     with use(intbox):
-        nao = populate_basis_shells("sto-3g", atm_names)
+        nao, _ = populate_basis_shells("sto-3g", atm_names)
         intbox.update_coors(pq_thre, coords / Bohr)
         s = np.empty((nao, nao))
         intbox.overlap(s)
