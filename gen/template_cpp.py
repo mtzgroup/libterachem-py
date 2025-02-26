@@ -93,14 +93,16 @@ def _make_fn(fn: Function, prefix: str, decl: str = "m.def", nspace: str = "") -
     if any(a.arg_type.endswith("&") for a in fn.args):
         refargs = [a for a in fn.args if a.arg_type.endswith("&")]
         ordargs = [a for a in fn.args if not a.arg_type.endswith("&")]
+        args, ordargs_names, args_literals = list(zip(*_args_transform(ordargs)))
+        argname2ordarg = {arg.name: oan for arg, oan in zip(ordargs, ordargs_names)}
         return TEMP_FUNCTION_REFARGS.substitute(
             DEF=decl,
             SNAKE_NAME=make_fn_name(fn, prefix),
             NSPACE=nspace,
             NAME=fn.name,
-            ARGS=", ".join((args := list(zip(*_args_transform(ordargs))))[0]),
-            ARGS_NAMES=", ".join(list(args[1]) + [a.name for a in refargs]),
-            ARGS_LITERALS=", ".join(args[2]),
+            ARGS=", ".join(args),
+            ARGS_NAMES=", ".join(argname2ordarg.get(a.name, a.name) for a in fn.args),
+            ARGS_LITERALS=", ".join(args_literals),
             REFDEFS=" ".join(
                 f"{a.arg_type.removesuffix('&')} {a.name};" for a in refargs
             ),
@@ -133,7 +135,7 @@ def gen_cpp(
                 _make_fn(
                     mt,
                     prefix,
-                    decl=f"{kl.name.lower()}.{"def_static" if mt.is_static else 'def'}",
+                    decl=f"{kl.name.lower()}.{'def_static' if mt.is_static else 'def'}",
                     nspace=f"{kl.name}::",
                 )
                 for mt in kl.methods

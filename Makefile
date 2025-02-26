@@ -8,7 +8,7 @@ ifeq ($(origin CXX), default)
 endif
 CXXFLAGS := -O3 -Wall -shared -std=c++17 -fPIC
 INCLUDES := $(shell python3 -m pybind11 --includes) -I$(PREFIX)/include
-LIBS := -L$(PREFIX)/lib -lintbox -lgpubox -lcpubox -ltensorbox -lgridbox -ldftbox $(LDBLAS) $(LDCUDA)
+LIBS := -L$(PREFIX)/lib -lintbox -lperiodicbox -lgpubox -lcpubox -ltensorbox -lgridbox -ldftbox -lxc -lm $(LDBLAS) $(LDCUDA)
 
 SRCDIR := src
 SRCS := $(wildcard $(SRCDIR)/*.cpp)
