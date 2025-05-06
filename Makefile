@@ -1,13 +1,13 @@
 TeraChem_src ?= ..
 include $(TeraChem_src)/make.vars
-# ICPC, PREFIX, LDBLAS, LDCUDA
+# ICPC, PREFIX, BLASINC, CUDAINC, LDBLAS, LDCUDA
 
 SO_SUFFIX := $(or $(shell python3-config --extension-suffix), $(error failed to run python3-config))
 ifeq ($(origin CXX), default)
 	CXX := $(ICPC)
 endif
 CXXFLAGS := -O3 -Wall -shared -std=c++17 -fPIC
-INCLUDES := $(shell python3 -m pybind11 --includes) -I$(PREFIX)/include
+INCLUDES := $(shell python3 -m pybind11 --includes) -I$(PREFIX)/include -I$(BLASINC) -I$(CUDAINC)
 LIBS := -L$(PREFIX)/lib -lintbox -lperiodicbox -lgpubox -lcpubox -ltensorbox -lgridbox -ldftbox -lxc -lm $(LDBLAS) $(LDCUDA)
 
 SRCDIR := src
@@ -29,7 +29,7 @@ pre:
 
 
 clean:
-	rm -rf terachem$(SO_SUFFIX) $(OBJDIR) dist/
+	rm -rf terachem.*.so $(OBJDIR) dist/
 
 generate:
 	python -m gen "intbox" "IBox"

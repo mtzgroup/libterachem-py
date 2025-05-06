@@ -7,5 +7,6 @@ dependencies:
 - hatch
 - pre-commit
 - pybind11
+- pytest
 - python=3.12
 - python-clang

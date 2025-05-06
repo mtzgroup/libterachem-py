@@ -1,0 +1,115 @@
+name: build, test, ship
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  setup:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout TeraChem
+        uses: actions/checkout@v4
+        with:
+          repository: mtzgroup/terachem
+          token: ${{ secrets.LIBTCPYPAT }}
+          path: terachem
+          ref: develop
+      - name: Checkout self
+        uses: actions/checkout@v4
+        with:
+          path: terachem/libterachem-py
+      - name: Prepare scratch space
+        run: |
+          mkdir /data/actions-scratch/${{ github.run_id }}
+          mv terachem /data/actions-scratch/${{ github.run_id }}/
+
+  build-terachem:
+    runs-on: [self-hosted, 2gpus]
+    needs: setup
+    container:
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda11.8.0-openmm7.4-protobuf3.14.0-micromamba1.5.9
+      volumes:
+        - /data/actions-scratch/${{ github.run_id }}:/_work
+    steps:
+      - name: Configure & compile TeraChem
+        run: |
+          cd /_work/terachem
+          HOSTNAME=fire-fake ./configure --archs "sm_86"
+          make -j14
+
+  build-libtcpy:
+    strategy:
+      fail-fast: false
+      max-parallel: 1  # sequential
+      matrix:
+        PYTHON_VERSION: ['3.12', '3.13']
+    runs-on: self-hosted
+    needs: build-terachem
+    container:
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda11.8.0-openmm7.4-protobuf3.14.0-micromamba1.5.9
+      volumes:
+        - /data/actions-scratch/${{ github.run_id }}:/_work
+      env:
+        TeraChem: /_work/terachem/build
+    steps:
+      - name: Env setup & build
+        run: |
+          export LD_LIBRARY_PATH=$TeraChem/lib:$LD_LIBRARY_PATH
+          cd /_work/terachem/libterachem-py
+          source /root/.bashrc
+          eval "$(micromamba shell hook --shell=bash)"
+          awk -v ver=${{ matrix.PYTHON_VERSION }} '/^- python=/{sub(/=.*/, "=" ver)}1' environment.yml > environment-${{ matrix.PYTHON_VERSION }}.yml
+          micromamba create -n py${{ matrix.PYTHON_VERSION }} -c conda-forge -f environment-${{ matrix.PYTHON_VERSION }}.yml
+          micromamba activate py${{ matrix.PYTHON_VERSION }}
+          make clean
+          make generate
+          make -j$(nproc)
+          make wheel
+          ls -l dist
+          pip install dist/*.whl
+          version="${{ matrix.PYTHON_VERSION }}"
+          echo "PYTHON_VERSION_NO_DOT=${version//./}" >> "$GITHUB_ENV"
+      - name: Run tests
+        run: |
+          export LD_LIBRARY_PATH=$TeraChem/lib:$LD_LIBRARY_PATH
+          cd /_work/terachem/libterachem-py
+          source /root/.bashrc
+          eval "$(micromamba shell hook --shell=bash)"
+          micromamba activate py${{ matrix.PYTHON_VERSION }}
+          pytest tests/
+      - name: Upload wheels
+        uses: actions/upload-artifact@v4
+        with:
+          name: libterachem-py${{ env.PYTHON_VERSION_NO_DOT }}
+          path: /_work/terachem/libterachem-py/dist/*.whl
+
+  cleanup-run:
+    runs-on: self-hosted
+    needs: build-libtcpy
+    if: ${{ always() }}
+    container:
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda11.8.0-openmm7.4-protobuf3.14.0-micromamba1.5.9
+      volumes:
+        - /data/actions-scratch/${{ github.run_id }}:/_work
+    steps:
+      - name: Delete all files in scratch
+        if: always()
+        run: find /_work/ -mindepth 1 -delete
+
+  remove-rundir:
+    runs-on: self-hosted
+    needs: cleanup-run
+    if: ${{ always() }}
+    steps:
+      - name: Delete folder where GitHub Actions run was executed
+        if: always()
+        run: rmdir /data/actions-scratch/${{ github.run_id }}
