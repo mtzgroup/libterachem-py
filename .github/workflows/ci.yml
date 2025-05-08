@@ -111,8 +111,6 @@ jobs:
           make wheel
           ls -l dist
           pip install dist/*.whl
-          version="${{ matrix.PYTHON_VERSION }}"
-          echo "PYTHON_VERSION_NO_DOT=${version//./}" >> "$GITHUB_ENV"
       - name: Run tests
         run: |
           export LD_LIBRARY_PATH=$TeraChem/lib:$LD_LIBRARY_PATH
@@ -121,11 +119,6 @@ jobs:
           eval "$(micromamba shell hook --shell=bash)"
           micromamba activate py${{ matrix.PYTHON_VERSION }}
           pytest tests/
-      - name: Upload wheels
-        uses: actions/upload-artifact@v4
-        with:
-          name: libterachem-py${{ env.PYTHON_VERSION_NO_DOT }}
-          path: /_work/terachem/libterachem-py/dist/*.whl
       - name: Upload wheel to GitHub Release
         if: needs.maybe-create-release.outputs.is_tag_push == 'true'
         env:
