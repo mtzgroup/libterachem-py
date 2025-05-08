@@ -1,0 +1,159 @@
+name: build, test, ship
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  setup:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout TeraChem
+        uses: actions/checkout@v4
+        with:
+          repository: mtzgroup/terachem
+          token: ${{ secrets.LIBTCPYPAT }}
+          path: terachem
+          ref: develop
+      - name: Checkout self
+        uses: actions/checkout@v4
+        with:
+          path: terachem/libterachem-py
+      - name: Prepare scratch space
+        run: |
+          mkdir /data/actions-scratch/${{ github.run_id }}
+          mv terachem /data/actions-scratch/${{ github.run_id }}/
+
+  maybe-create-release:
+    runs-on: ubuntu-latest
+    needs: setup
+    outputs:
+      tag_name: ${{ steps.get_tag_info.outputs.tag_name }}
+      is_tag_push: ${{ steps.get_tag_info.outputs.is_tag_push }}
+    steps:
+      - name: Get tag information
+        id: get_tag_info
+        run: |
+          if [[ "${{ github.event_name }}" == "push" && "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "is_tag_push=true" >> $GITHUB_OUTPUT
+            TAG_NAME=$(basename "${{ github.ref }}")
+            echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
+            echo "Release will be created for tag: $TAG_NAME"
+          else
+            echo "is_tag_push=false" >> $GITHUB_OUTPUT
+            echo "tag_name=" >> $GITHUB_OUTPUT
+            echo "Not a tag push. Skipping release creation."
+          fi
+      - name: Create draft release
+        if: steps.get_tag_info.outputs.is_tag_push == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.get_tag_info.outputs.tag_name }}" \
+            --draft \
+            --title "${{ steps.get_tag_info.outputs.tag_name }}" \
+            --notes ""
+
+  build-terachem:
+    runs-on: [self-hosted, 2gpus]
+    needs: setup
+    container:
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda11.8.0-openmm7.4-protobuf3.14.0-micromamba1.5.9
+      volumes:
+        - /data/actions-scratch/${{ github.run_id }}:/_work
+    steps:
+      - name: Configure & compile TeraChem
+        run: |
+          cd /_work/terachem
+          HOSTNAME=fire-fake ./configure --archs "sm_86"
+          make -j14
+
+  build-libtcpy:
+    strategy:
+      fail-fast: false
+      max-parallel: 1  # sequential
+      matrix:
+        PYTHON_VERSION: ['3.12', '3.13']
+    runs-on: self-hosted
+    needs: [build-terachem, maybe-create-release]
+    container:
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda11.8.0-openmm7.4-protobuf3.14.0-micromamba1.5.9
+      volumes:
+        - /data/actions-scratch/${{ github.run_id }}:/_work
+      env:
+        TeraChem: /_work/terachem/build
+    steps:
+      - name: Env setup & build
+        run: |
+          export LD_LIBRARY_PATH=$TeraChem/lib:$LD_LIBRARY_PATH
+          cd /_work/terachem/libterachem-py
+          source /root/.bashrc
+          eval "$(micromamba shell hook --shell=bash)"
+          awk -v ver=${{ matrix.PYTHON_VERSION }} '/^- python=/{sub(/=.*/, "=" ver)}1' environment.yml > environment-${{ matrix.PYTHON_VERSION }}.yml
+          micromamba create -n py${{ matrix.PYTHON_VERSION }} -c conda-forge -f environment-${{ matrix.PYTHON_VERSION }}.yml
+          micromamba activate py${{ matrix.PYTHON_VERSION }}
+          make clean
+          make generate
+          make -j$(nproc)
+          make wheel
+          ls -l dist
+          pip install dist/*.whl
+      - name: Run tests
+        run: |
+          export LD_LIBRARY_PATH=$TeraChem/lib:$LD_LIBRARY_PATH
+          cd /_work/terachem/libterachem-py
+          source /root/.bashrc
+          eval "$(micromamba shell hook --shell=bash)"
+          micromamba activate py${{ matrix.PYTHON_VERSION }}
+          pytest tests/
+      - name: Upload wheel to GitHub Release
+        if: needs.maybe-create-release.outputs.is_tag_push == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ needs.maybe-create-release.outputs.tag_name }}" /_work/terachem/libterachem-py/dist/*.whl --clobber
+
+  publish-release:
+    runs-on: ubuntu-latest
+    needs: [build-libtcpy, maybe-create-release]
+    if: needs.maybe-create-release.outputs.is_tag_push == 'true' && success()
+    steps:
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "${{ needs.maybe-create-release.outputs.tag_name }}" --draft=false
+
+  cleanup-run:
+    runs-on: self-hosted
+    needs: build-libtcpy
+    if: ${{ always() }}
+    container:
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda11.8.0-openmm7.4-protobuf3.14.0-micromamba1.5.9
+      volumes:
+        - /data/actions-scratch/${{ github.run_id }}:/_work
+    steps:
+      - name: Delete all files in scratch
+        if: always()
+        run: find /_work/ -mindepth 1 -delete
+
+  remove-rundir:
+    runs-on: self-hosted
+    needs: cleanup-run
+    if: ${{ always() }}
+    steps:
+      - name: Delete folder where GitHub Actions run was executed
+        if: always()
+        run: rmdir /data/actions-scratch/${{ github.run_id }}
