@@ -28,6 +28,7 @@ def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None
                 # wild DSOGLOBAL! Assume it's a function
                 func = parse_function(tokens)
                 func.docs = clean_docs(previous_comment)
+                previous_comment = []
                 yield func
                 t = n(tokens)
             case "KEYWORD" if t.spelling == "class":
@@ -38,6 +39,7 @@ def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None
                 if not export:
                     continue
                 k.docs = clean_docs(previous_comment)
+                previous_comment = []
                 yield k
                 t = n(tokens)
             case "KEYWORD" if t.spelling == "namespace":
