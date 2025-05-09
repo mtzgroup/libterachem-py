@@ -2,6 +2,7 @@ name: libtcpy-dev
 channels:
 - conda-forge
 dependencies:
+- abseil-cpp  # for `bear`
 - attrs
 - bear
 - hatch
