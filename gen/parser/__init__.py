@@ -24,7 +24,8 @@ def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None
                 while m(t, "COMMENT"):
                     previous_comment.append(t.spelling)
                     t = n(tokens)
-            case "IDENTIFIER" if t.spelling == "DSOGLOBAL":  # wild DSOGLOBAL! Assume it's a function
+            case "IDENTIFIER" if t.spelling == "DSOGLOBAL":
+                # wild DSOGLOBAL! Assume it's a function
                 func = parse_function(tokens)
                 func.docs = clean_docs(previous_comment)
                 yield func

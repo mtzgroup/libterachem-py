@@ -8,11 +8,9 @@ logger = getLogger(__name__)
 
 
 class TCBox(Protocol):
-    def startup(self) -> None:
-        ...
+    def startup(self) -> None: ...
 
-    def shutdown(self) -> None:
-        ...
+    def shutdown(self) -> None: ...
 
 
 @contextmanager

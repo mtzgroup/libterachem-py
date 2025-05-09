@@ -28,12 +28,10 @@ chemical_symbols = [
 
 class FancyDict(UserDict[str, int]):
     @overload
-    def __getitem__(self, idx: str) -> int:
-        ...
+    def __getitem__(self, idx: str) -> int: ...
 
     @overload
-    def __getitem__(self, idx: list[str]) -> list[int]:
-        ...
+    def __getitem__(self, idx: list[str]) -> list[int]: ...
 
     def __getitem__(self, idx):
         if isinstance(idx, str):

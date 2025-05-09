@@ -4,8 +4,7 @@ from typing import Protocol, TypeGuard
 
 
 class SupportsNext[T](Protocol):
-    def __next__(self) -> T:
-        ...
+    def __next__(self) -> T: ...
 
 
 COMMENT_PREFIX = [

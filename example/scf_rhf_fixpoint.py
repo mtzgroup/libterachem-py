@@ -1,6 +1,7 @@
 """
 Vanilla fixed-point RHF SCF implemented with TeraChem IntBox
 """
+
 from terachem import intbox
 from terachem_util import use, use_gpubox
 from terachem_util.basis import populate_basis_shells
@@ -74,7 +75,7 @@ with (
 
         energy, drms = evaluate(hcore, fock, den, s, x)
         print(
-            f"SCF iteration {step+1:2d}:  E={energy:12.6f}  dE={energy-energy_prev:10.3e}  dRMS={drms:10.3e}"
+            f"SCF iteration {step + 1:2d}:  E={energy:12.6f}  dE={energy - energy_prev:10.3e}  dRMS={drms:10.3e}"
         )
         if abs(energy - energy_prev) < energy_conv and drms < drms_conv:
             print("SCF converged")

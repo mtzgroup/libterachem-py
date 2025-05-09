@@ -2,6 +2,7 @@
 PySCF with TeraChem IntBox J/K integrals
 Adapted from https://github.com/pyscf/pyscf/blob/master/examples/scf/43-custom_get_jk.py
 """
+
 from terachem import intbox
 from terachem_util import use, use_gpubox
 from terachem_util.basis import populate_basis_shells
