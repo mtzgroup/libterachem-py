@@ -2,13 +2,14 @@
 # libterachem.py
 
 Python bindings of the TeraChem library.
+Check out [examples](example/) to see what it enables!
 
 ### Installation
 
-In a Python virtual environment (Python == 3.12),
+Go to [the release page](https://github.com/mtzgroup/libterachem-py/releases) to download the wheel corresponding to your Python version.
+In a Python virtual environment,
 ```bash
-pip install --extra-index-url http://fire-21-03.cluster:4090 libterachem-py
-# yep, a makeshift internal PyPI server on Fire...
+pip install libterachem_py-{VERSION_STRING}.whl
 ```
 
 Make sure that
@@ -20,18 +21,20 @@ These are usually set up if you have a TeraChem module loaded.
 
 ### Development
 
+#### Setup
+
+Make sure that
+- `${TeraChem_src}` (default to `..`) is pointing to the TeraChem source directory.
+
 ```bash
 conda create --file environment.yml
 conda activate libtcpy-dev
 pre-commit install
-make generate  # see Compilation
+make generate
 CXX=$(which icpx) bear -- make -j$(nproc)
 ```
 
-
 #### Compilation
-
-`make generate` takes `${TeraChem_src}` (default to `..`) as the TeraChem source directory.
 
 ```bash
 # *box/src/*box.h -> .cpp .pyi
@@ -40,8 +43,8 @@ make generate
 make -j$(nproc)
 # .so .pyi -> .whl
 make wheel
+# You can then pip install the wheel file produced in `dist/`
 ```
-
 
 #### Adding support for a new Box
 
@@ -52,3 +55,8 @@ python -m gen {box_name} {function_prefix}
 
 In `src/lib.cpp`: add `#include "{box_name}.h"` and `bind_{box_name}(m);`
 
+#### Adding support for a new data type
+
+Python side: `gen/util.py:TYPE_CPP2PY`
+
+C++ side: `gen/template_cpp.py:_args_transform`, with conversion wrappers defined in `src/util.hpp`
