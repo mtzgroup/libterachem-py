@@ -37,36 +37,6 @@ jobs:
           mkdir /data/actions-scratch/${{ github.run_id }}
           mv terachem /data/actions-scratch/${{ github.run_id }}/
 
-  maybe-create-release:
-    runs-on: ubuntu-latest
-    needs: setup
-    outputs:
-      tag_name: ${{ steps.get_tag_info.outputs.tag_name }}
-      is_tag_push: ${{ steps.get_tag_info.outputs.is_tag_push }}
-    steps:
-      - name: Get tag information
-        id: get_tag_info
-        run: |
-          if [[ "${{ github.event_name }}" == "push" && "${{ github.ref }}" == refs/tags/* ]]; then
-            echo "is_tag_push=true" >> $GITHUB_OUTPUT
-            TAG_NAME=$(basename "${{ github.ref }}")
-            echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
-            echo "Release will be created for tag: $TAG_NAME"
-          else
-            echo "is_tag_push=false" >> $GITHUB_OUTPUT
-            echo "tag_name=" >> $GITHUB_OUTPUT
-            echo "Not a tag push. Skipping release creation."
-          fi
-      - name: Create draft release
-        if: steps.get_tag_info.outputs.is_tag_push == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "${{ steps.get_tag_info.outputs.tag_name }}" \
-            --draft \
-            --title "${{ steps.get_tag_info.outputs.tag_name }}" \
-            --notes ""
-
   build-terachem:
     runs-on: [self-hosted, 2gpus]
     needs: setup
@@ -88,7 +58,7 @@ jobs:
       matrix:
         PYTHON_VERSION: ['3.12', '3.13']
     runs-on: self-hosted
-    needs: [build-terachem, maybe-create-release]
+    needs: [build-terachem]
     container:
       image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda11.8.0-openmm7.4-protobuf3.14.0-micromamba1.5.9
       volumes:
@@ -119,26 +89,46 @@ jobs:
           eval "$(micromamba shell hook --shell=bash)"
           micromamba activate py${{ matrix.PYTHON_VERSION }}
           pytest tests/
-      - name: Upload wheel to GitHub Release
-        if: needs.maybe-create-release.outputs.is_tag_push == 'true'
+      - name: Collect wheels for release
+        run: |
+          mkdir -p /_work/wheels_for_release
+          cp /_work/terachem/libterachem-py/dist/*.whl /_work/wheels_for_release/
+
+  maybe-publish-release:
+    name: Package and Publish Release
+    runs-on: self-hosted
+    needs: build-libtcpy
+    if: success() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    container:
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda11.8.0-openmm7.4-protobuf3.14.0-micromamba1.5.9
+      volumes:
+        - /data/actions-scratch/${{ github.run_id }}:/_work
+    steps:
+      - name: Get tag name
+        id: get_tag
+        run: echo "tag_name=$(basename ${{ github.ref }})" >> $GITHUB_OUTPUT
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "${{ needs.maybe-create-release.outputs.tag_name }}" /_work/terachem/libterachem-py/dist/*.whl --clobber
-
-  publish-release:
-    runs-on: ubuntu-latest
-    needs: [build-libtcpy, maybe-create-release]
-    if: needs.maybe-create-release.outputs.is_tag_push == 'true' && success()
-    steps:
+          gh release create "${{ steps.get_tag.outputs.tag_name }}" \
+            --draft \
+            --title "${{ steps.get_tag.outputs.tag_name }}" \
+            --notes ""
+      - name: List collected wheels
+        run: ls -l /_work/wheels_for_release/
+      - name: Upload wheels to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ steps.get_tag.outputs.tag_name }}" /_work/wheels_for_release/*.whl --clobber
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "${{ needs.maybe-create-release.outputs.tag_name }}" --draft=false
+        run: gh release edit "${{ steps.get_tag.outputs.tag_name }}" --draft=false
 
   cleanup-run:
     runs-on: self-hosted
-    needs: build-libtcpy
+    needs: [build-libtcpy, maybe-publish-release]
     if: ${{ always() }}
     container:
       image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda11.8.0-openmm7.4-protobuf3.14.0-micromamba1.5.9
