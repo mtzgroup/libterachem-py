@@ -12,9 +12,9 @@ def test_overlap():
     pq_thre = 1e-15
 
     with use(intbox):
-        nao, _ = populate_basis_shells("sto-3g", atm_names)
+        bi = populate_basis_shells("sto-3g", atm_names)
         intbox.update_coors(pq_thre, coords / Bohr)
-        s = np.empty((nao, nao))
+        s = np.empty((bi.nao_cart, bi.nao_cart))
         intbox.overlap(s)
 
     assert np.allclose(s, np.array([[1.0, 0.66315], [0.66315, 1.0]]))

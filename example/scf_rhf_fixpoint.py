@@ -53,16 +53,16 @@ with (
     use_gpubox([0]),
     use(intbox),
 ):
-    nao, _ = populate_basis_shells(basis, atm_names)
+    bi = populate_basis_shells(basis, atm_names)
     intbox.update_coors(pq_thre, coords)
 
-    hcore = np.zeros((nao, nao))
+    hcore = np.zeros((bi.nao_cart, bi.nao_cart))
     intbox.one_e_k_core(hcore)
     intbox.one_e_v_core(
         1.0, 0.0, 0.0, pq_thre, len(charges), np.c_[coords, charges], hcore
     )
 
-    s = np.empty((nao, nao))
+    s = np.empty((bi.nao_cart, bi.nao_cart))
     intbox.overlap(s)
     x = np.linalg.inv(scipy.linalg.sqrtm(s))
     den = fock2density(hcore, x)  # H core guess
