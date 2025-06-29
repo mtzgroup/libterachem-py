@@ -39,7 +39,10 @@ with (
         dm_tc = bi.pyscf_to_terachem_rank2(dm)
 
         # zero out, since intbox accumulates
-        j, k = np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64), np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64)
+        j, k = (
+            np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
+            np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
+        )
         intbox.j_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm_tc, j)
         intbox.k_fock_sym(0.0, threspdp, 1.0, 0.0, 0.0, dm_tc, k)
 

@@ -33,7 +33,7 @@ coords = """
 """
 # fmt: on
 
-lines = coords.strip().split('\n')
+lines = coords.strip().split("\n")
 atm_names = [line.split()[0] for line in lines]
 coords = np.array([[float(x) for x in line.split()[1:]] for line in lines])
 
@@ -53,8 +53,8 @@ with (
         to_angmom_sph, to_atom_sph = bi.get_reorder_indices_sph()
         to_angmom_cart, to_atom_cart = bi.get_reorder_indices_cart()
 
-        dm = np.asarray(dm, order='C')
-        is_single_dm = (dm.ndim == 2)
+        dm = np.asarray(dm, order="C")
+        is_single_dm = dm.ndim == 2
         dms = dm[None, ...] if is_single_dm else dm
         n_dm = dms.shape[0]
 
@@ -66,7 +66,10 @@ with (
             dm_work_j = bi.pyscf_to_terachem_rank2(dm_i)
             dm_work_k = bi.pyscf_to_terachem_rank2(dm_i)
 
-            j_raw, k_raw = np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64), np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64)
+            j_raw, k_raw = (
+                np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
+                np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
+            )
             intbox.j_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm_work_j, j_raw)
             intbox.k_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm_work_k, k_raw)
 
@@ -100,25 +103,27 @@ with (
         else:
             return None
 
-    mol = gto.M(atom=list(zip(atm_names, coords)), 
-                cart=False, 
-                verbose=4,
-                symmetry=False,
-                basis=basis)
+    mol = gto.M(
+        atom=list(zip(atm_names, coords)),
+        cart=False,
+        verbose=4,
+        symmetry=False,
+        basis=basis,
+    )
 
     mf = scf.RHF(mol)
     mf.run()
 
     # PySCF CASSCF reference
     mycas_pyscf = mcscf.CASSCF(mf, 6, 6)
-    mo = mycas_pyscf.sort_mo([17,20,21,22,23,30])
+    mo = mycas_pyscf.sort_mo([17, 20, 21, 22, 23, 30])
     mycas_pyscf.verbose = 4
     mycas_pyscf.kernel(mo)
     print("**** CASSCF total energy (PySCF) =", mycas_pyscf.e_tot)
 
     # Overwrite the default get_jk to apply the new J/K builder
     mycas_tc = mcscf.CASSCF(mf, 6, 6)
-    mo = mycas_tc.sort_mo([17,20,21,22,23,30])
+    mo = mycas_tc.sort_mo([17, 20, 21, 22, 23, 30])
     mycas_tc.get_jk = get_jk  # type: ignore
     mycas_tc.verbose = 4
     mycas_tc.kernel(mo)

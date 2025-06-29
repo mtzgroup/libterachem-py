@@ -86,26 +86,40 @@ class BasisInfo:
     def __post_init__(self):
         """Compute and cache reordering indices after initialization."""
         # Cache spherical reordering indices
-        all_slices_sph = self.s_ranges_sph + self.p_ranges_sph + self.d_ranges_sph + self.f_ranges_sph + self.g_ranges_sph + self.h_ranges_sph
+        all_slices_sph = (
+            self.s_ranges_sph
+            + self.p_ranges_sph
+            + self.d_ranges_sph
+            + self.f_ranges_sph
+            + self.g_ranges_sph
+            + self.h_ranges_sph
+        )
         to_angmom_sph = []
         for s in all_slices_sph:
             to_angmom_sph.extend(range(s.start, s.stop))
         to_angmom_sph = np.array(to_angmom_sph)
         to_atom_sph = np.empty_like(to_angmom_sph)
         to_atom_sph[to_angmom_sph] = np.arange(len(to_angmom_sph))
-        
+
         self._to_angmom_sph = to_angmom_sph
         self._to_atom_sph = to_atom_sph
 
         # Cache cartesian reordering indices
-        all_slices_cart = self.s_ranges_cart + self.p_ranges_cart + self.d_ranges_cart + self.f_ranges_cart + self.g_ranges_cart + self.h_ranges_cart
+        all_slices_cart = (
+            self.s_ranges_cart
+            + self.p_ranges_cart
+            + self.d_ranges_cart
+            + self.f_ranges_cart
+            + self.g_ranges_cart
+            + self.h_ranges_cart
+        )
         to_angmom_cart = []
         for s in all_slices_cart:
             to_angmom_cart.extend(range(s.start, s.stop))
         to_angmom_cart = np.array(to_angmom_cart)
         to_atom_cart = np.empty_like(to_angmom_cart)
         to_atom_cart[to_angmom_cart] = np.arange(len(to_angmom_cart))
-        
+
         self._to_angmom_cart = to_angmom_cart
         self._to_atom_cart = to_atom_cart
 
@@ -119,7 +133,7 @@ class BasisInfo:
 
     def cartesian_to_spherical_rank2(self, p: NDArrayf64) -> NDArrayf64:
         """
-        Transform a rank-2 tensor from cartesian basis (atom-major) 
+        Transform a rank-2 tensor from cartesian basis (atom-major)
         to spherical basis (atom-major).
         Supports up to and including d-functions.
         """
@@ -139,7 +153,7 @@ class BasisInfo:
 
     def spherical_to_cartesian_rank2(self, p: NDArrayf64) -> NDArrayf64:
         """
-        Transform a rank-2 tensor from spherical basis (atom-major) 
+        Transform a rank-2 tensor from spherical basis (atom-major)
         to cartesian basis (atom-major).
         Supports up to and including d-functions.
         """
@@ -160,37 +174,38 @@ class BasisInfo:
 
     def pyscf_to_terachem_rank2(self, p: NDArrayf64) -> NDArrayf64:
         """
-        Transform a rank-2 tensor from PySCF spherical basis (atom-major) 
+        Transform a rank-2 tensor from PySCF spherical basis (atom-major)
         to TeraChem cartesian basis (angular momentum-major).
         """
         # Reorder to angular momentum-major
         p_angmom = p[self._to_angmom_sph, :][:, self._to_angmom_sph]
-        
+
         # Convert to cartesian using intbox
         p_cart = np.zeros((self.nao_cart, self.nao_cart), dtype=np.float64)
         intbox.spherical_to_cartesian(p_angmom, p_cart)
-        
+
         # Reorder back to atom-major for TeraChem
         p_terachem = p_cart[self._to_atom_cart, :][:, self._to_atom_cart]
-        
+
         return p_terachem
 
     def terachem_to_pyscf_rank2(self, p: NDArrayf64) -> NDArrayf64:
         """
-        Transform a rank-2 tensor from TeraChem cartesian basis (angular momentum-major) 
+        Transform a rank-2 tensor from TeraChem cartesian basis (angular momentum-major)
         to PySCF spherical basis (atom-major).
         """
         # Reorder to angular momentum-major
         p_angmom = p[self._to_angmom_cart, :][:, self._to_angmom_cart]
-        
+
         # Convert to spherical using intbox
         p_sph = np.zeros((self.nao_sph, self.nao_sph), dtype=np.float64)
         intbox.cartesian_to_spherical(p_angmom, p_sph)
-        
+
         # Reorder back to atom-major for PySCF
         p_pyscf = p_sph[self._to_atom_sph, :][:, self._to_atom_sph]
-        
+
         return p_pyscf
+
 
 def populate_basis_shells(
     basis_name: str, atm_names: list[str]
@@ -237,6 +252,21 @@ def populate_basis_shells(
                 raise ValueError(f"Unsupported angular momentum: {angl}")
             nao_sph += snao_sph
             nao_cart += snao_cart
-    bi = BasisInfo(s_ranges_sph, p_ranges_sph, d_ranges_sph, f_ranges_sph, g_ranges_sph, h_ranges_sph, s_ranges_cart, p_ranges_cart, d_ranges_cart, f_ranges_cart, g_ranges_cart, h_ranges_cart, nao_cart, nao_sph)
+    bi = BasisInfo(
+        s_ranges_sph,
+        p_ranges_sph,
+        d_ranges_sph,
+        f_ranges_sph,
+        g_ranges_sph,
+        h_ranges_sph,
+        s_ranges_cart,
+        p_ranges_cart,
+        d_ranges_cart,
+        f_ranges_cart,
+        g_ranges_cart,
+        h_ranges_cart,
+        nao_cart,
+        nao_sph,
+    )
     bi.__post_init__()
     return bi
