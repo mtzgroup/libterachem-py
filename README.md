@@ -21,7 +21,7 @@ These are usually set up if you have a TeraChem module loaded.
 ### Development
 
 ```bash
-conda create --file environment.yml
+conda env create --file environment.yml
 conda activate libtcpy-dev
 pre-commit install
 make generate  # see Compilation
