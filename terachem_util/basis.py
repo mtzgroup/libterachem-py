@@ -1,6 +1,6 @@
 from pathlib import Path
 from os import environ
-from itertools import islice
+from itertools import islice, chain
 
 from terachem import intbox
 from attrs import define
@@ -109,9 +109,9 @@ def populate_basis_shells(basis_name: str, atm_names: list[str]) -> BasisInfo:
     nao_cart = 0
     nao_sph = 0
 
-    # Use dictionaries to store ranges for each angular momentum
-    ranges_sph = {angl: [] for angl in range(MAX_ANGMOM + 1)}
-    ranges_cart = {angl: [] for angl in range(MAX_ANGMOM + 1)}
+    # Ranges for each angular momentum
+    ranges_sph = [[] for _ in range(MAX_ANGMOM + 1)]
+    ranges_cart = [[] for _ in range(MAX_ANGMOM + 1)]
 
     for i, atm in enumerate(atm_names):
         shells = basis[atm]
@@ -133,25 +133,17 @@ def populate_basis_shells(basis_name: str, atm_names: list[str]) -> BasisInfo:
             nao_cart += snao_cart
 
     # Compute reordering indices
-    all_slices_sph = []
-    all_slices_cart = []
-    for angl in range(MAX_ANGMOM + 1):
-        all_slices_sph.extend(ranges_sph[angl])
-        all_slices_cart.extend(ranges_cart[angl])
+    def _slices_to_perm(ranges: list[list[slice]]):
+        all_slices = chain.from_iterable(ranges)
+        to_angmom = np.concatenate(
+            [np.arange(s.start, s.stop, dtype=np.intp) for s in all_slices]
+        )
+        to_atom = np.empty_like(to_angmom)
+        to_atom[to_angmom] = np.arange(to_angmom.size, dtype=np.intp)
+        return to_angmom, to_atom
 
-    to_angmom_sph = []
-    for s in all_slices_sph:
-        to_angmom_sph.extend(range(s.start, s.stop))
-    to_angmom_sph = np.array(to_angmom_sph)
-    to_atom_sph = np.empty_like(to_angmom_sph)
-    to_atom_sph[to_angmom_sph] = np.arange(len(to_angmom_sph))
-
-    to_angmom_cart = []
-    for s in all_slices_cart:
-        to_angmom_cart.extend(range(s.start, s.stop))
-    to_angmom_cart = np.array(to_angmom_cart)
-    to_atom_cart = np.empty_like(to_angmom_cart)
-    to_atom_cart[to_angmom_cart] = np.arange(len(to_angmom_cart))
+    to_angmom_sph, to_atom_sph = _slices_to_perm(ranges_sph)
+    to_angmom_cart, to_atom_cart = _slices_to_perm(ranges_cart)
 
     bi = BasisInfo(
         nao_cart=nao_cart,
