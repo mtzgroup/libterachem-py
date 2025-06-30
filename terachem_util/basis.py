@@ -14,7 +14,7 @@ BASIS_PATH = Path(environ["TeraChem"]) / "basis"
 # Angular momentum mapping
 MAX_ANGMOM = 5  # Maximum supported angular momentum
 ANGL_INT_TO_LETTER = {0: "s", 1: "p", 2: "d", 3: "f", 4: "g", 5: "h"}
-ANGL_LETTER_TO_INT = {"S": 0, "P": 1, "D": 2, "F": 3, "G": 4, "H": 5}
+ANGL_LETTER_TO_INT = {"s": 0, "p": 1, "d": 2, "f": 3, "g": 4, "h": 5}
 
 
 def parse_atom(fh):
@@ -23,7 +23,7 @@ def parse_atom(fh):
         orb, n = l.split()
         bx = np.loadtxt(islice(fh, int(n)), dtype=float, unpack=True)  # alpha, coeff
         bx = np.copy(bx, order="C").reshape(2, -1)
-        basis.append((ANGL_LETTER_TO_INT[orb], bx))
+        basis.append((ANGL_LETTER_TO_INT[orb.lower()], bx))
     return basis
 
 
