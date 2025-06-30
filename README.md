@@ -27,7 +27,7 @@ Make sure that
 - `${TeraChem_src}` (default to `..`) is pointing to the TeraChem source directory.
 
 ```bash
-conda create --file environment.yml
+conda env create --file environment.yml
 conda activate libtcpy-dev
 pre-commit install
 make generate
