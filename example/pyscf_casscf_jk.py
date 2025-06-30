@@ -49,10 +49,6 @@ with (
     intbox.update_coors(pq_thre, coords / Bohr)
 
     def get_jk(mol, dm, with_j=True, with_k=True, *args, **kwargs):
-        # PySCF represents quantities in spherical basis
-        to_angmom_sph, to_atom_sph = bi.get_reorder_indices_sph()
-        to_angmom_cart, to_atom_cart = bi.get_reorder_indices_cart()
-
         dm = np.asarray(dm, order="C")
         is_single_dm = dm.ndim == 2
         dms = dm[None, ...] if is_single_dm else dm
@@ -63,24 +59,27 @@ with (
         for i in range(n_dm):
             dm_i = dms[i]
 
-            dm_work_j = bi.pyscf_to_terachem_rank2(dm_i)
-            dm_work_k = bi.pyscf_to_terachem_rank2(dm_i)
+            # Transform PySCF spherical to TeraChem cartesian
+            dm_cart = bi.spherical_to_cartesian_order2(dm_i)
 
+            # Compute J and K matrices
             j_raw, k_raw = (
                 np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
                 np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
             )
-            intbox.j_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm_work_j, j_raw)
-            intbox.k_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm_work_k, k_raw)
+            intbox.j_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm_cart, j_raw)
+            intbox.k_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm_cart, k_raw)
 
-            j_sph = bi.terachem_to_pyscf_rank2(j_raw)
-            k_sph = bi.terachem_to_pyscf_rank2(k_raw)
+            # Transform back to PySCF spherical
+            j_sph = bi.cartesian_to_spherical_order2(j_raw)
+            k_sph = bi.cartesian_to_spherical_order2(k_raw)
 
             if with_j:
                 vj_list.append(j_sph)
             if with_k:
                 vk_list.append(k_sph)
 
+        # Output: match PySCF's convention
         if with_j:
             vj = np.stack(vj_list, axis=0)
             if is_single_dm:
