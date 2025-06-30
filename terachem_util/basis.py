@@ -121,13 +121,12 @@ def populate_basis_shells(basis_name: str, atm_names: list[str]) -> BasisInfo:
             snao_cart = (angl + 1) * (angl + 2) // 2  # Cartesian
             snao_sph = 2 * angl + 1  # Spherical
 
-            if angl in ranges_sph:
-                ranges_sph[angl].append(slice(nao_sph, nao_sph + snao_sph))
-                ranges_cart[angl].append(slice(nao_cart, nao_cart + snao_cart))
-            else:
+            if angl > MAX_ANGMOM:
                 raise ValueError(
                     f"Unsupported angular momentum: {angl} ({ANGL_INT_TO_LETTER.get(angl, 'unknown')})"
                 )
+            ranges_sph[angl].append(slice(nao_sph, nao_sph + snao_sph))
+            ranges_cart[angl].append(slice(nao_cart, nao_cart + snao_cart))
 
             nao_sph += snao_sph
             nao_cart += snao_cart
