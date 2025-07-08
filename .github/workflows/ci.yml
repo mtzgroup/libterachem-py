@@ -103,13 +103,22 @@ jobs:
       image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda11.8.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
       volumes:
         - /data/actions-scratch/${{ github.run_id }}:/_work
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO:  ${{ github.repository }}
     steps:
+      - name: Install GitHub CLI
+        run: |
+          apt-get update
+          apt-get install -y curl gnupg
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | gpg --dearmor -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+          apt-get update
+          apt-get install -y gh
       - name: Get tag name
         id: get_tag
         run: echo "tag_name=$(basename ${{ github.ref }})" >> $GITHUB_OUTPUT
       - name: Create draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${{ steps.get_tag.outputs.tag_name }}" \
             --draft \
@@ -118,12 +127,8 @@ jobs:
       - name: List collected wheels
         run: ls -l /_work/wheels_for_release/
       - name: Upload wheels to GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ steps.get_tag.outputs.tag_name }}" /_work/wheels_for_release/*.whl --clobber
       - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: gh release edit "${{ steps.get_tag.outputs.tag_name }}" --draft=false
 
   cleanup-run:
