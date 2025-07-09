@@ -3,6 +3,9 @@ include $(TeraChem_src)/make.vars
 # ICPC, PREFIX, BLASINC, CUDAINC, LDBLAS, LDCUDA
 
 SO_SUFFIX := $(or $(shell python3-config --extension-suffix), $(error failed to run python3-config))
+CUDA_VERSION ?= $(shell nvcc --version 2>/dev/null | sed -n 's/.*release \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1.\2/p')
+CUDA_MAJOR := $(firstword $(subst ., ,$(CUDA_VERSION)))
+LIB_NAME := terachem.cu$(CUDA_MAJOR)$(SO_SUFFIX)
 ifeq ($(origin CXX), default)
 	CXX := $(ICPC)
 endif
@@ -16,9 +19,9 @@ OBJDIR := build
 OBJS := $(patsubst $(SRCDIR)/%,$(OBJDIR)/%,$(SRCS:.cpp=.o))
 
 
-all: pre terachem$(SO_SUFFIX)
+all: pre $(LIB_NAME)
 
-terachem$(SO_SUFFIX): $(OBJS)
+$(LIB_NAME): $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $@ $(OBJS) $(LIBS)
 
 $(OBJDIR)/%.o: $(SRCDIR)/%.cpp
