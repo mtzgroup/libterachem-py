@@ -35,10 +35,10 @@ clean:
 	rm -rf terachem.*.so $(OBJDIR) dist/
 
 generate:
-	python -m gen "intbox" "IBox"
-	python -m gen "gpubox" "GPUBox"
-	python -m gen "gridbox" "GridBox"
-	python -m gen "dftbox" "DftBox"
+	python -m gen box "intbox" "IBox"
+	python -m gen box "gpubox" "GPUBox"
+	python -m gen box "gridbox" "GridBox"
+	python -m gen box "dftbox" "DftBox"
 
 wheel:
 	hatch build -t wheel

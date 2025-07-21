@@ -50,7 +50,7 @@ make wheel
 
 In `Makefile`, add a line under `generate` target:
 ```bash
-python -m gen {box_name} {function_prefix}
+python -m gen box {box_name} {function_prefix}
 ```
 
 In `src/lib.cpp`: add `#include "{box_name}.h"` and `bind_{box_name}(m);`
