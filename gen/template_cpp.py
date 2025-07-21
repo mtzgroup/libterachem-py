@@ -123,10 +123,18 @@ def _make_fn(fn: Function, prefix: str, decl: str = "m.def", nspace: str = "") -
     )
 
 
+def _make_nspace(namespaces: list[str]) -> str:
+    if not namespaces:
+        return ""
+    return "::".join(namespaces) + "::"
+
+
 def gen_cpp(
     box: str, prefix: str, functions: list[Function], classes: list[Class]
 ) -> str:
-    fns = "\n\n    ".join(_make_fn(fn, prefix) for fn in functions)
+    fns = "\n\n    ".join(
+        _make_fn(fn, prefix, nspace=_make_nspace(fn.namespaces)) for fn in functions
+    )
     kls = "\n\n    ".join(
         TEMP_CLASS.substitute(
             NAME=kl.name,
@@ -136,7 +144,7 @@ def gen_cpp(
                     mt,
                     prefix,
                     decl=f"{kl.name.lower()}.{'def_static' if mt.is_static else 'def'}",
-                    nspace=f"{kl.name}::",
+                    nspace=_make_nspace([*kl.namespaces, kl.name]),
                 )
                 for mt in kl.methods
             ),

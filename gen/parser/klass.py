@@ -18,9 +18,11 @@ class Class:
     name: str
     methods: list[Method]
     docs: list[str] = Factory(list)
+    namespaces: list[str] = Factory(list)
 
     def __repr__(self) -> str:
-        return f"class {self.name}:\n    " + "\n    ".join(
+        name = "::".join([*self.namespaces, self.name])
+        return f"class {name}:\n    " + "\n    ".join(
             repr(method) for method in self.methods
         )
 

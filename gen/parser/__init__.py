@@ -1,6 +1,6 @@
 # Currently, the parser is implemented with the token-level API of libclang.
-# This is probably unnecessarily low-level, and it might be better to use the
-# cursor-level API instead in the future.
+# The cursor-level API does not actually yield a straight-forward AST,
+# so we're using the token-level API for now.
 import clang.cindex
 from clang.cindex import Token
 
@@ -13,9 +13,14 @@ from typing import Generator
 
 __all__ = ["extract_all_signatures"]
 
+NAMESPACE_BLACKLIST = {
+    "ThreadPool",  # Currently the `run`'s signature breaks the parser
+}
+
 
 def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None]:
     previous_comment = []
+    namespace_stack = []
     t = n(tokens)
     while t is not None:
         match t.kind.name:
@@ -27,6 +32,7 @@ def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None
             case "IDENTIFIER" if t.spelling == "DSOGLOBAL":
                 # wild DSOGLOBAL! Assume it's a function
                 func = parse_function(tokens)
+                func.namespaces = namespace_stack.copy()
                 func.docs = clean_docs(previous_comment)
                 previous_comment = []
                 yield func
@@ -36,6 +42,7 @@ def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None
                 if not m((t := n(tokens)), "IDENTIFIER", "DSOGLOBAL"):
                     export = False
                 k = parse_class(tokens)
+                k.namespaces = namespace_stack.copy()
                 if not export:
                     continue
                 k.docs = clean_docs(previous_comment)
@@ -43,9 +50,20 @@ def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None
                 yield k
                 t = n(tokens)
             case "KEYWORD" if t.spelling == "namespace":
-                # skip namespace
-                while not m((t := n(tokens)), "PUNCTUATION", "}"):
-                    pass
+                t = n(tokens)
+                ns = t.spelling
+                if ns in NAMESPACE_BLACKLIST:
+                    while not m((t := n(tokens)), "PUNCTUATION", "}"):
+                        pass
+                    t = n(tokens)
+                    continue
+                namespace_stack.append(ns)
+                assert m((t := n(tokens)), "PUNCTUATION", "{")
+                t = n(tokens)
+            case "PUNCTUATION" if t.spelling == "}":
+                if namespace_stack:
+                    namespace_stack.pop()
+                t = n(tokens)
             case "IDENTIFIER" if t.spelling in ["define", "undef"]:
                 t = n(tokens)  # skip define/undef DSOGLOBAL
                 t = n(tokens)

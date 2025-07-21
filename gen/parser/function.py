@@ -17,9 +17,11 @@ class Function:
     name: str
     args: list[Arg]
     docs: list[str] = Factory(list)
+    namespaces: list[str] = Factory(list)
 
     def __repr__(self) -> str:
-        return f"{self.return_type} {self.name}({', '.join(f'{arg.arg_type} {arg.name}' for arg in self.args)})"
+        name = "::".join([*self.namespaces, self.name])
+        return f"{self.return_type} {name}({', '.join(f'{arg.arg_type} {arg.name}' for arg in self.args)})"
 
 
 def parse_function(tokens: SupportsNext[Token]) -> Function:
