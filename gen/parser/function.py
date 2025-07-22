@@ -49,6 +49,14 @@ def parse_function(tokens: SupportsNext[Token]) -> Function:
                 # const double* exps,
                 #               ^^^^
                 current_arg.append(t.spelling)
+            case "PUNCTUATION" if t.spelling in ["[", "]"]:
+                # int n_grid[3],
+                #           ^ ^
+                pass
+            case "LITERAL":
+                # int n_grid[3],
+                #            ^
+                current_arg[-2] += "*"  # NOTE: hack, degrade array to pointer
             case "PUNCTUATION" if t.spelling in [",", ")"]:
                 if current_arg:
                     arg_name = current_arg.pop()
