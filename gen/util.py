@@ -15,6 +15,11 @@ TYPE_CPP2PY = {
     "int*": "NDArray[np.int32]",
     "bool": "bool",
     "char* const*": "list[str]",
+    "PeriodicParameter": "PeriodicParameter",
+}
+
+TYPE_EXTRA = {
+    "PeriodicBox": "from .types.periodicbox import PeriodicParameter",
 }
 
 

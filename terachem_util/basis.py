@@ -53,10 +53,11 @@ def normalize_shell(angl, alpha, coeff):
 class BasisInfo:
     nao_cart: int
     nao_sph: int
-    to_angmom_sph: NDArrayf64 = None
-    to_atom_sph: NDArrayf64 = None
-    to_angmom_cart: NDArrayf64 = None
-    to_atom_cart: NDArrayf64 = None
+    to_angmom_sph: NDArrayf64
+    to_atom_sph: NDArrayf64
+    to_angmom_cart: NDArrayf64
+    to_atom_cart: NDArrayf64
+    shells: list[list[tuple[NDArrayf64, NDArrayf64]]]
 
     def get_reorder_indices_sph(self):
         """Get indices to convert from atom-major to angular momentum-major ordering for spherical basis."""
@@ -101,8 +102,17 @@ class BasisInfo:
         return p_atom
 
 
-def populate_basis_shells(basis_name: str, atm_names: list[str]) -> BasisInfo:
+def populate_basis_shells(
+    basis_name: str, atm_names: list[str], periodic: bool = False
+) -> BasisInfo:
     """Prepare intbox with the given basis set and atoms."""
+    if periodic:
+        from terachem import periodicbox
+
+        init_shell = periodicbox.init_shell
+    else:
+        init_shell = intbox.init_shell
+
     with open(BASIS_PATH / basis_name, "r") as fh:
         basis = parse_basis_file(fh)
 
@@ -113,11 +123,14 @@ def populate_basis_shells(basis_name: str, atm_names: list[str]) -> BasisInfo:
     ranges_sph = [[] for _ in range(MAX_ANGMOM + 1)]
     ranges_cart = [[] for _ in range(MAX_ANGMOM + 1)]
 
+    bi_shells: list[list[tuple[NDArrayf64, NDArrayf64]]] = []
     for i, atm in enumerate(atm_names):
+        bi_shells.append([])
         shells = basis[atm]
         for angl, (alpha, coeff) in shells:
             coeff = normalize_shell(angl, alpha, coeff)
-            intbox.init_shell(angl, i, len(alpha), alpha, coeff)
+            init_shell(angl, i, len(alpha), alpha, coeff)
+            bi_shells[-1].append((alpha, coeff))
             snao_cart = (angl + 1) * (angl + 2) // 2  # Cartesian
             snao_sph = 2 * angl + 1  # Spherical
 
@@ -151,5 +164,6 @@ def populate_basis_shells(basis_name: str, atm_names: list[str]) -> BasisInfo:
         to_atom_sph=to_atom_sph,
         to_angmom_cart=to_angmom_cart,
         to_atom_cart=to_atom_cart,
+        shells=bi_shells,
     )
     return bi

@@ -52,6 +52,7 @@ In `Makefile`, add a line under `generate` target:
 ```bash
 python -m gen box {box_name} {function_prefix}
 ```
+Also, add appropriate libs to `LIBS`.
 
 In `src/lib.cpp`: add `#include "{box_name}.h"` and `bind_{box_name}(m);`
 
@@ -59,4 +60,8 @@ In `src/lib.cpp`: add `#include "{box_name}.h"` and `bind_{box_name}(m);`
 
 Python side: `gen/util.py:TYPE_CPP2PY`
 
+Extra type definitions go to `terachem/types/{box_name}.pyi`, and need to be registered in `gen/util.py:TYPE_EXTRA`.
+
 C++ side: `gen/template_cpp.py:_args_transform`, with conversion wrappers defined in `src/util.hpp`
+
+Extra type definitions go to `src/types/{box_name}.[hpp|cpp]`.

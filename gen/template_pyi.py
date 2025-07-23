@@ -1,6 +1,6 @@
 from .parser.function import Function, Arg
 from .parser.klass import Class
-from .util import make_fn_name, TYPE_CPP2PY
+from .util import make_fn_name, TYPE_CPP2PY, TYPE_EXTRA
 
 from string import Template
 
@@ -10,7 +10,7 @@ TEMP_PYI = Template("""
 
 import numpy as np
 from numpy.typing import NDArray
-
+$EXTRA_IMPORTS
 # fmt: off
 $FUNCTIONS
 $CLASSES
@@ -67,6 +67,7 @@ def _make_fn(fn: Function, prefix: str) -> str:
 
 
 def gen_pyi(prefix: str, functions: list[Function], classes: list[Class]) -> str:
+    imp = f"\n{TYPE_EXTRA[prefix]}\n" if prefix in TYPE_EXTRA else ""
     fns = "".join(_make_fn(fn, prefix) for fn in functions)
     kls = "".join(
         TEMP_CLASS.substitute(
@@ -80,4 +81,4 @@ def gen_pyi(prefix: str, functions: list[Function], classes: list[Class]) -> str
         )
         for kl in classes
     )
-    return TEMP_PYI.substitute(FUNCTIONS=fns, CLASSES=kls)
+    return TEMP_PYI.substitute(EXTRA_IMPORTS=imp, FUNCTIONS=fns, CLASSES=kls)

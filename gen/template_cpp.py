@@ -78,6 +78,8 @@ def _args_transform(args: list[Arg]) -> Generator[tuple[str, str, str], None, No
                     f"list_str({arg.name})",
                     lit,
                 )
+            case "PeriodicParameter":
+                yield f"PeriodicBox::PeriodicParameter {arg.name}", arg.name, lit
             case _:
                 yield f"{arg.arg_type} {arg.name}", arg.name, lit
 

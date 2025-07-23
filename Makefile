@@ -14,7 +14,7 @@ INCLUDES := $(shell python3 -m pybind11 --includes) -I$(PREFIX)/include -I$(BLAS
 LIBS := -L$(PREFIX)/lib -lintbox -lperiodicbox -lgpubox -lcpubox -ltensorbox -lgridbox -ldftbox -lxc -lm $(LDBLAS) $(LDCUDA)
 
 SRCDIR := src
-SRCS := $(wildcard $(SRCDIR)/*.cpp)
+SRCS := $(shell find $(SRCDIR) -name "*.cpp")
 OBJDIR := build
 OBJS := $(patsubst $(SRCDIR)/%,$(OBJDIR)/%,$(SRCS:.cpp=.o))
 
@@ -25,6 +25,7 @@ $(LIB_NAME): $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $@ $(OBJS) $(LIBS)
 
 $(OBJDIR)/%.o: $(SRCDIR)/%.cpp
+	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
 
 pre:
@@ -39,6 +40,7 @@ generate:
 	python -m gen box "gpubox" "GPUBox"
 	python -m gen box "gridbox" "GridBox"
 	python -m gen box "dftbox" "DftBox"
+	python -m gen box "periodicbox" "PeriodicBox"
 
 wheel:
 	hatch build -t wheel
