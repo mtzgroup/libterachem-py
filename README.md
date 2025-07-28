@@ -54,8 +54,6 @@ python -m gen box {box_name} {function_prefix}
 ```
 Also, add appropriate libs to `LIBS`.
 
-In `src/lib.cpp`: add `#include "{box_name}.h"` and `bind_{box_name}(m);`
-
 #### Adding support for a new data type
 
 Python side: `gen/util.py:TYPE_CPP2PY`

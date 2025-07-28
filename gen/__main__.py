@@ -2,6 +2,7 @@ from .parser import extract_all_signatures
 from .filter import filter_functions, filter_classes
 from .template_cpp import gen_cpp, gen_hpp
 from .template_pyi import gen_pyi
+from .template_lib import gen_lib
 
 import argparse
 from os import environ
@@ -27,6 +28,14 @@ def handle_box_command(args):
     (srcdir / f"{args.box}.hpp").write_text(hpp)
 
 
+def handle_lib_command(args):
+    """Generate src/lib.cpp."""
+    boxes = [p.stem for p in Path("src").glob("*box.hpp")]
+    types = [p.stem for p in Path("src/types").glob("*box.hpp")]
+    lib = gen_lib(boxes, types)
+    (Path("src") / "lib.cpp").write_text(lib)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Generate Python bindings for TeraChem components"
@@ -39,6 +48,9 @@ def main():
     box_parser.add_argument("box", help="Name of the TeraChem box")
     box_parser.add_argument("prefix", help="Function name common prefix to be stripped")
     box_parser.set_defaults(func=handle_box_command)
+
+    lib_parser = subparsers.add_parser("lib", help="Generate src/lib.cpp")
+    lib_parser.set_defaults(func=handle_lib_command)
 
     args = parser.parse_args()
 

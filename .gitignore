@@ -1,5 +1,4 @@
 /src/*
-!/src/lib.cpp
 !/src/util.hpp
 
 /terachem/*

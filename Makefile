@@ -41,6 +41,7 @@ generate:
 	python -m gen box "gridbox" "GridBox"
 	python -m gen box "dftbox" "DftBox"
 	python -m gen box "periodicbox" "PeriodicBox"
+	python -m gen lib
 
 wheel:
 	hatch build -t wheel
