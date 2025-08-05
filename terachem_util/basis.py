@@ -8,6 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 NDArrayf64 = NDArray[np.float64]
+NDArrayInt = NDArray[np.intp]
 
 BASIS_PATH = Path(environ["TeraChem"]) / "basis"
 
@@ -53,10 +54,10 @@ def normalize_shell(angl, alpha, coeff):
 class BasisInfo:
     nao_cart: int
     nao_sph: int
-    to_angmom_sph: NDArrayf64
-    to_atom_sph: NDArrayf64
-    to_angmom_cart: NDArrayf64
-    to_atom_cart: NDArrayf64
+    to_angmom_sph: NDArrayInt
+    to_atom_sph: NDArrayInt
+    to_angmom_cart: NDArrayInt
+    to_atom_cart: NDArrayInt
     shells: list[list[tuple[NDArrayf64, NDArrayf64]]]
 
     def get_reorder_indices_sph(self):
