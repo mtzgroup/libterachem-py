@@ -3,7 +3,7 @@ PySCF CASSCF with TeraChem IntBox J/K integrals
 """
 
 from terachem import intbox
-from terachem_util import use, use_gpubox
+from terachem_util import use, gpubox
 from terachem_util.basis import populate_basis_shells
 from terachem_util.units import Bohr
 
@@ -41,10 +41,7 @@ basis = "cc-pvdz"
 pq_thre = 1e-15
 threspdp = 0.0  # double precision
 
-with (
-    use_gpubox([0]),
-    use(intbox),
-):
+with use(gpubox([0]), intbox):
     bi = populate_basis_shells(basis, atm_names)
     intbox.update_coors(pq_thre, coords / Bohr)
 

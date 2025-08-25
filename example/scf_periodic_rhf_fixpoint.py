@@ -3,7 +3,7 @@ Vanilla fixed-point periodic RHF SCF implemented with TeraChem PeriodicBox
 """
 
 from terachem import periodicbox
-from terachem_util import use, use_gpubox
+from terachem_util import use, gpubox
 from terachem_util.basis import populate_basis_shells
 from terachem_util.periodic import setup_periodic_parameters
 from terachem_util.data import atomic_numbers
@@ -49,10 +49,7 @@ def evaluate(hcore, fock, den, s, x):
     return energy, drms
 
 
-with (
-    use_gpubox([0]),
-    use(periodicbox),
-):
+with use(gpubox([0]), periodicbox):
     bi = populate_basis_shells(basis, atm_names, periodic=True)
     periodic_params = setup_periodic_parameters(cell, bi.shells)
     periodicbox.update_coors(pq_thre, coords, periodic_params)
