@@ -11,13 +11,14 @@ from pathlib import Path
 
 def handle_box_command(args):
     """Generate bindings for a TeraChemm box."""
+    header = args.header or f"{args.box}.h"
     fns, kls = extract_all_signatures(
-        Path(environ.get("TeraChem_src", "..")) / f"{args.box}/src/{args.box}.h"
+        Path(environ.get("TeraChem_src", "..")) / f"{args.box}/src/{header}"
     )
     fns = filter_functions(fns)
     kls = filter_classes(kls)
 
-    cpp = gen_cpp(args.box, args.prefix, fns, kls)
+    cpp = gen_cpp(args.box, args.prefix, header, fns, kls)
     hpp = gen_hpp(args.box)
     pyi = gen_pyi(args.prefix, fns, kls)
 
@@ -47,6 +48,11 @@ def main():
     )
     box_parser.add_argument("box", help="Name of the TeraChem box")
     box_parser.add_argument("prefix", help="Function name common prefix to be stripped")
+    box_parser.add_argument(
+        "--header",
+        help="Name of the header file to parse, default to <box>.h",
+        default=None,
+    )
     box_parser.set_defaults(func=handle_box_command)
 
     lib_parser = subparsers.add_parser("lib", help="Generate src/lib.cpp")

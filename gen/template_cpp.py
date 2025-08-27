@@ -12,7 +12,7 @@ TEMP_CPP = Template("""
 
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>
-#include <$BOX/$BOX.h>
+#include <$BOX/$HEADER>
 
 #include "$BOX.hpp"
 #include "util.hpp"
@@ -132,7 +132,7 @@ def _make_nspace(namespaces: list[str]) -> str:
 
 
 def gen_cpp(
-    box: str, prefix: str, functions: list[Function], classes: list[Class]
+    box: str, prefix: str, header: str, functions: list[Function], classes: list[Class]
 ) -> str:
     fns = "\n\n    ".join(
         _make_fn(fn, prefix, nspace=_make_nspace(fn.namespaces)) for fn in functions
@@ -153,7 +153,7 @@ def gen_cpp(
         )
         for kl in classes
     )
-    return TEMP_CPP.substitute(BOX=box, FUNCTIONS=fns, CLASSES=kls)
+    return TEMP_CPP.substitute(BOX=box, HEADER=header, FUNCTIONS=fns, CLASSES=kls)
 
 
 def gen_hpp(box: str) -> str:
