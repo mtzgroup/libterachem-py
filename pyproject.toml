@@ -32,7 +32,7 @@ reproducible = false
 hooks.custom = {}  # hatch_build.py handles the .so file
 
 [tool.hatch.metadata]
-hooks.custom = { base_version = "2025.7.2" } # hatch_build.py handles the version string
+hooks.custom = { base_version = "2025.8.0" } # hatch_build.py handles the version string
 
 [tool.hatch.envs.default]
 dependencies = [

@@ -22,14 +22,14 @@ jobs:
     runs-on: self-hosted
     steps:
       - name: Checkout TeraChem
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: mtzgroup/terachem
           token: ${{ secrets.LIBTCPYPAT }}
           path: terachem
           ref: develop
       - name: Checkout self
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: terachem/libterachem-py
       - name: Prepare scratch space
