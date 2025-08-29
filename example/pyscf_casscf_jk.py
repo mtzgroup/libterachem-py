@@ -120,4 +120,4 @@ with use(gpubox([0]), intbox):
     mycas_tc.kernel(mo)
     print("**** CASSCF total energy (TeraChem J/K) =", mycas_tc.e_tot)
 
-    assert abs(mycas_tc.e_tot - mycas_pyscf.e_tot) < 1e-8
+    assert np.isclose(mycas_tc.e_tot, mycas_pyscf.e_tot, atol=1e-8)

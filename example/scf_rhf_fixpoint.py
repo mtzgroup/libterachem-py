@@ -80,3 +80,5 @@ with use(gpubox([0]), intbox):
 
     else:
         print(f"SCF did not converge after {maxiter} iterations")
+
+assert np.isclose(energy, -76.0098829258, atol=1e-8)

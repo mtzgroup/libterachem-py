@@ -54,4 +54,4 @@ with use(gpubox([0]), intbox):
     mf_tc.kernel()
     print("**** HF total energy (TeraChem J/K) =", mf_tc.e_tot)
 
-    assert abs(mf_tc.e_tot - mf_pyscf.e_tot) < 1e-8
+    assert np.isclose(mf_tc.e_tot, mf_pyscf.e_tot, atol=1e-8)

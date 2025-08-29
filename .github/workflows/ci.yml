@@ -65,6 +65,7 @@ jobs:
         - /data/actions-scratch/${{ github.run_id }}:/_work
       env:
         TeraChem: /_work/build
+        CUDA_VISIBLE_DEVICES: ${{ env.CUDA_VISIBLE_DEVICES }}
     steps:
       - name: Env setup & build
         run: |
@@ -88,7 +89,8 @@ jobs:
           source /root/.bashrc
           eval "$(micromamba shell hook --shell=bash)"
           micromamba activate py${{ matrix.PYTHON_VERSION }}
-          pytest tests/
+          pip install pyscf
+          pytest -v --durations=0 tests/
       - name: Collect wheels for release
         run: |
           mkdir -p /_work/wheels_for_release

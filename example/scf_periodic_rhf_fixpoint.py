@@ -81,3 +81,5 @@ with use(gpubox([0]), periodicbox):
 
     else:
         print(f"SCF did not converge after {maxiter} iterations")
+
+assert np.isclose(energy, -1.1136100038, atol=1e-8)
