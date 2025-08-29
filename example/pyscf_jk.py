@@ -6,7 +6,7 @@ Adapted from https://github.com/pyscf/pyscf/blob/master/examples/scf/43-custom_g
 from terachem import intbox
 from terachem_util import use, gpubox
 from terachem_util.basis import populate_basis_shells
-from terachem_util.units import Bohr
+from terachem_util.system import System
 
 import numpy as np
 from pyscf import gto, scf
@@ -18,17 +18,18 @@ np.set_printoptions(threshold=8, linewidth=120)
 
 
 # H2O, RHF/sto-3g
-# fmt: off
-atm_names = ["O", "H", "H"]
-coords = np.array([[0.0, 0.0, 0.0], [0.0, 1.250, 0.735], [0.0, 1.250, -0.735]])
-# fmt: on
+m = System.from_str("""
+ O  0.0  0.0   0.0
+ H  0.0  1.25  0.735
+ H  0.0  1.25 -0.735
+""")
 basis = "sto-3g"
 pq_thre = 1e-15
 threspdp = 0.0  # double precision
 
 with use(gpubox([0]), intbox):
-    bi = populate_basis_shells(basis, atm_names)
-    intbox.update_coors(pq_thre, coords / Bohr)
+    bi = populate_basis_shells(basis, m.atm_names)
+    intbox.update_coors(pq_thre, m.geometry)
 
     def get_jk(mol, dm, *args, **kwargs):
         # PySCF represents quantities in spherical basis
@@ -42,7 +43,7 @@ with use(gpubox([0]), intbox):
         intbox.k_fock_sym(0.0, threspdp, 1.0, 0.0, 0.0, dm_cart, k)
         return bi.cartesian_to_spherical_order2(j), bi.cartesian_to_spherical_order2(k)
 
-    mol = gto.M(atom=list(zip(atm_names, coords)), basis=basis)
+    mol = gto.M(atom=list(zip(m.atm_names, m.geometry)), basis=basis, unit="Bohr")
     # PySCF HF reference
     mf_pyscf = scf.RHF(mol).run()
     print("**** HF total energy (PySCF) =", mf_pyscf.e_tot)

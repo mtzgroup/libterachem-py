@@ -6,22 +6,21 @@ from terachem import periodicbox
 from terachem_util import use, gpubox
 from terachem_util.basis import populate_basis_shells
 from terachem_util.periodic import setup_periodic_parameters
-from terachem_util.data import atomic_numbers
-from terachem_util.units import Bohr
+from terachem_util.system import System
+from terachem_util.linalg import invsqrtm_spd
 
 import numpy as np
-import scipy
 
 import logging
 
 logging.basicConfig(level=logging.INFO)
 
 
-# fmt: off
-atm_names = ["H", "H"]
-coords = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 100.735]])
+mol = System.from_str("""
+ H  0.0  0.0    0.0
+ H  0.0  0.0  100.735
+""")
 cell = [100.0, 100.0, 100.0, 90.0, 90.0, 90.0]
-# fmt: on
 basis = "cc-pvdz"
 pq_thre = 1e-15
 threspdp = 0.0  # double precision
@@ -29,9 +28,7 @@ maxiter = 30
 energy_conv = 1.0e-6
 drms_conv = 1.0e-3
 
-coords /= Bohr
-charges = atomic_numbers[atm_names]
-nocc = np.sum(charges) // 2
+nocc = np.sum(mol.charges) // 2
 
 
 def fock2density(fock, x):
@@ -50,22 +47,19 @@ def evaluate(hcore, fock, den, s, x):
 
 
 with use(gpubox([0]), periodicbox):
-    bi = populate_basis_shells(basis, atm_names, periodic=True)
+    bi = populate_basis_shells(basis, mol.atm_names, periodic=True)
     periodic_params = setup_periodic_parameters(cell, bi.shells)
-    periodicbox.update_coors(pq_thre, coords, periodic_params)
+    periodicbox.update_coors(pq_thre, mol.geometry, periodic_params)
 
-    e_nuc = periodicbox.get_nuclear_repulsion(
-        1.0, 0.0, len(charges), np.c_[coords, charges]
-    )
+    xyzq = np.c_[mol.geometry, mol.charges]
+    e_nuc = periodicbox.get_nuclear_repulsion(1.0, 0.0, len(xyzq), xyzq)
     hcore = np.zeros((bi.nao_cart, bi.nao_cart))
     periodicbox.one_e_k_core(hcore)
-    periodicbox.one_e_v_core(
-        1.0, 0.0, pq_thre, len(charges), np.c_[coords, charges], hcore
-    )
+    periodicbox.one_e_v_core(1.0, 0.0, pq_thre, len(xyzq), xyzq, hcore)
 
     s = np.empty((bi.nao_cart, bi.nao_cart))
     periodicbox.overlap(s)
-    x = np.linalg.inv(scipy.linalg.sqrtm(s))
+    x = invsqrtm_spd(s)
     den = fock2density(hcore, x)  # H core guess
 
     energy_prev = 0.0

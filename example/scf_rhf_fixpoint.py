@@ -6,21 +6,21 @@ from terachem import intbox
 from terachem_util import use, gpubox
 from terachem_util.basis import populate_basis_shells
 from terachem_util.classical import nn_repulsion
-from terachem_util.data import atomic_numbers
-from terachem_util.units import Bohr
+from terachem_util.system import System
+from terachem_util.linalg import invsqrtm_spd
 
 import numpy as np
-import scipy
 
 import logging
 
 logging.basicConfig(level=logging.INFO)
 
 
-# fmt: off
-atm_names = ["H", "H", "O"]
-coords = np.array([[-2.48126, 1.95909, 2.293070], [-2.60783, 2.63895, 0.902916], [-2.15230, 1.93581, 1.384490]])
-# fmt: on
+mol = System.from_str("""
+ H -2.48126  1.95909  2.293070
+ H -2.60783  2.63895  0.902916
+ O -2.15230  1.93581  1.384490
+""")
 basis = "6-31gs"
 pq_thre = 1e-15
 threspdp = 0.0  # double precision
@@ -28,10 +28,8 @@ maxiter = 30
 energy_conv = 1.0e-6
 drms_conv = 1.0e-3
 
-coords /= Bohr
-charges = atomic_numbers[atm_names]
-nocc = np.sum(charges) // 2
-e_nuc = nn_repulsion(coords, charges)
+nocc = np.sum(mol.charges) // 2
+e_nuc = nn_repulsion(mol.geometry, mol.charges)
 
 
 def fock2density(fock, x):
@@ -50,18 +48,17 @@ def evaluate(hcore, fock, den, s, x):
 
 
 with use(gpubox([0]), intbox):
-    bi = populate_basis_shells(basis, atm_names)
-    intbox.update_coors(pq_thre, coords)
+    bi = populate_basis_shells(basis, mol.atm_names)
+    intbox.update_coors(pq_thre, mol.geometry)
 
     hcore = np.zeros((bi.nao_cart, bi.nao_cart))
     intbox.one_e_k_core(hcore)
-    intbox.one_e_v_core(
-        1.0, 0.0, 0.0, pq_thre, len(charges), np.c_[coords, charges], hcore
-    )
+    xyzq = np.c_[mol.geometry, mol.charges]
+    intbox.one_e_v_core(1.0, 0.0, 0.0, pq_thre, len(xyzq), xyzq, hcore)
 
     s = np.empty((bi.nao_cart, bi.nao_cart))
     intbox.overlap(s)
-    x = np.linalg.inv(scipy.linalg.sqrtm(s))
+    x = invsqrtm_spd(s)
     den = fock2density(hcore, x)  # H core guess
 
     energy_prev = 0.0

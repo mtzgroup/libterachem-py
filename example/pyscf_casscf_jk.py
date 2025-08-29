@@ -5,7 +5,7 @@ PySCF CASSCF with TeraChem IntBox J/K integrals
 from terachem import intbox
 from terachem_util import use, gpubox
 from terachem_util.basis import populate_basis_shells
-from terachem_util.units import Bohr
+from terachem_util.system import System
 
 import numpy as np
 from pyscf import gto, scf, mcscf
@@ -16,8 +16,7 @@ logging.basicConfig(level=logging.INFO)
 np.set_printoptions(threshold=8, linewidth=120)
 
 # C6H6, RHF/cc-pVDZ, CASSCF(6,6)
-# fmt: off
-coords = """
+m = System.from_str("""
  H         -1.8688403152        6.4596723700        0.0000000000
  H         -5.6719415207        3.6614533803        0.0000000000
  H         -5.1501633720       -1.0312384249        0.0000000000
@@ -30,20 +29,15 @@ coords = """
  C          1.0839675323        0.7020908989        0.0000000000
  C         -1.0537688443       -0.8707977012        0.0000000000
  C         -3.4847985218        0.1940919936        0.0000000000
-"""
-# fmt: on
-
-lines = coords.strip().split("\n")
-atm_names = [line.split()[0] for line in lines]
-coords = np.array([[float(x) for x in line.split()[1:]] for line in lines])
+""")
 
 basis = "cc-pvdz"
 pq_thre = 1e-15
 threspdp = 0.0  # double precision
 
 with use(gpubox([0]), intbox):
-    bi = populate_basis_shells(basis, atm_names)
-    intbox.update_coors(pq_thre, coords / Bohr)
+    bi = populate_basis_shells(basis, m.atm_names)
+    intbox.update_coors(pq_thre, m.geometry)
 
     def get_jk(mol, dm, with_j=True, with_k=True, *args, **kwargs):
         dm = np.asarray(dm, order="C")
@@ -100,11 +94,12 @@ with use(gpubox([0]), intbox):
             return None
 
     mol = gto.M(
-        atom=list(zip(atm_names, coords)),
+        atom=list(zip(m.atm_names, m.geometry)),
         cart=False,
         verbose=4,
         symmetry=False,
         basis=basis,
+        unit="Bohr",
     )
 
     mf = scf.RHF(mol)
