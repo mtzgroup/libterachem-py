@@ -5,10 +5,8 @@ from itertools import islice, chain
 from terachem import intbox
 from attrs import define
 import numpy as np
-from numpy.typing import NDArray
 
-NDArrayf64 = NDArray[np.float64]
-NDArrayInt = NDArray[np.intp]
+from .typing import NDArrayf64, NDArrayInt
 
 BASIS_PATH = Path(environ["TeraChem"]) / "basis"
 
