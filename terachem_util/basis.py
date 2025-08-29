@@ -58,20 +58,12 @@ class BasisInfo:
     to_atom_sph: NDArrayInt
     to_angmom_cart: NDArrayInt
     to_atom_cart: NDArrayInt
-    shells: list[list[tuple[NDArrayf64, NDArrayf64]]]
-
-    def get_reorder_indices_sph(self):
-        """Get indices to convert from atom-major to angular momentum-major ordering for spherical basis."""
-        return self.to_angmom_sph, self.to_atom_sph
-
-    def get_reorder_indices_cart(self):
-        """Get indices to convert from atom-major to angular momentum-major ordering for cartesian basis."""
-        return self.to_angmom_cart, self.to_atom_cart
+    shells: list[tuple[NDArrayf64, NDArrayf64]]
 
     def spherical_to_cartesian_order2(self, p: NDArrayf64) -> NDArrayf64:
         """
         Transform a order-2 tensor from spherical basis (atom-major)
-        to cartesian basis (atom-major).
+        to cartesian basis (angular momentum-major).
         """
         # Reorder to angular momentum-major
         p_angmom = p[self.to_angmom_sph, :][:, self.to_angmom_sph]
@@ -80,22 +72,16 @@ class BasisInfo:
         p_cart = np.zeros((self.nao_cart, self.nao_cart), dtype=np.float64)
         intbox.spherical_to_cartesian(p_angmom, p_cart)
 
-        # Reorder back to atom-major for TeraChem
-        p_atom = p_cart[self.to_atom_cart, :][:, self.to_atom_cart]
-
-        return p_atom
+        return p_cart
 
     def cartesian_to_spherical_order2(self, p: NDArrayf64) -> NDArrayf64:
         """
-        Transform a order-2 tensor from cartesian basis (atom-major)
+        Transform a order-2 tensor from cartesian basis (angular momentum-major)
         to spherical basis (atom-major).
         """
-        # Reorder to angular momentum-major
-        p_angmom = p[self.to_angmom_cart, :][:, self.to_angmom_cart]
-
         # Convert to spherical using intbox
         p_sph = np.zeros((self.nao_sph, self.nao_sph), dtype=np.float64)
-        intbox.cartesian_to_spherical(p_angmom, p_sph)
+        intbox.cartesian_to_spherical(p, p_sph)
 
         # Reorder back to atom-major for other programs
         p_atom = p_sph[self.to_atom_sph, :][:, self.to_atom_sph]
@@ -117,42 +103,41 @@ def populate_basis_shells(
     with open(BASIS_PATH / basis_name, "r") as fh:
         basis = parse_basis_file(fh)
 
-    nao_cart = 0
-    nao_sph = 0
-
-    # Ranges for each angular momentum
-    ranges_sph = [[] for _ in range(MAX_ANGMOM + 1)]
-    ranges_cart = [[] for _ in range(MAX_ANGMOM + 1)]
-
-    bi_shells: list[list[tuple[NDArrayf64, NDArrayf64]]] = []
+    # Group shells by angular momentum
+    shells_by_angmom = [[] for _ in range(MAX_ANGMOM + 1)]
     for i, atm in enumerate(atm_names):
-        bi_shells.append([])
         shells = basis[atm]
         for angl, (alpha, coeff) in shells:
-            coeff = normalize_shell(angl, alpha, coeff)
-            init_shell(angl, i, len(alpha), alpha, coeff)
-            bi_shells[-1].append((alpha, coeff))
-            snao_cart = (angl + 1) * (angl + 2) // 2  # Cartesian
-            snao_sph = 2 * angl + 1  # Spherical
+            shells_by_angmom[angl].append((i, alpha, coeff))
 
-            if angl > MAX_ANGMOM:
-                raise ValueError(
-                    f"Unsupported angular momentum: {angl} ({ANGL_INT_TO_LETTER.get(angl, 'unknown')})"
-                )
-            ranges_sph[angl].append(slice(nao_sph, nao_sph + snao_sph))
-            ranges_cart[angl].append(slice(nao_cart, nao_cart + snao_cart))
+    # Ranges for each atoms
+    ranges_sph = [[] for _ in range(len(atm_names))]
+    ranges_cart = [[] for _ in range(len(atm_names))]
 
+    nao_cart = 0
+    nao_sph = 0
+    bi_shells: list[tuple[NDArrayf64, NDArrayf64]] = []
+    for angl, shells in enumerate(shells_by_angmom):
+        snao_cart = (angl + 1) * (angl + 2) // 2  # Cartesian
+        snao_sph = 2 * angl + 1  # Spherical
+        for i, alpha, coeff in shells:
+            ranges_sph[i].append(slice(nao_sph, nao_sph + snao_sph))
+            ranges_cart[i].append(slice(nao_cart, nao_cart + snao_cart))
             nao_sph += snao_sph
             nao_cart += snao_cart
+
+            coeff = normalize_shell(angl, alpha, coeff)
+            init_shell(angl, i, len(alpha), alpha, coeff)
+            bi_shells.append((alpha, coeff))
 
     # Compute reordering indices
     def _slices_to_perm(ranges: list[list[slice]]):
         all_slices = chain.from_iterable(ranges)
-        to_angmom = np.concatenate(
+        to_atom = np.concatenate(
             [np.arange(s.start, s.stop, dtype=np.intp) for s in all_slices]
         )
-        to_atom = np.empty_like(to_angmom)
-        to_atom[to_angmom] = np.arange(to_angmom.size, dtype=np.intp)
+        to_angmom = np.empty_like(to_atom)
+        to_angmom[to_atom] = np.arange(to_atom.size, dtype=np.intp)
         return to_angmom, to_atom
 
     to_angmom_sph, to_atom_sph = _slices_to_perm(ranges_sph)

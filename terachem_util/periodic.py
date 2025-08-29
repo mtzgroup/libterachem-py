@@ -5,7 +5,7 @@ from terachem.types.periodicbox import (
     PeriodicParameter,
     PerioidicThreshold,
 )
-from terachem_util.units import Bohr
+from .units import Bohr
 
 import numpy as np
 
@@ -17,7 +17,7 @@ logger = getLogger(__name__)
 # Ref: terachem/params.cpp
 def setup_periodic_parameters(
     cell: list[float],
-    shells: list[list[tuple]],
+    shells: list[tuple],
     *,
     omega: float | None = None,
     orbital_cutoff: float = 1e-14,
@@ -32,7 +32,7 @@ def setup_periodic_parameters(
     else:
         logger.info(f"Using user-defined omega = {omega:.10f}")
     # TODO: DFT uniform grid
-    all_alphas = np.concatenate([c[0] for shell in shells for c in shell])
+    all_alphas = np.concatenate([c[0] for c in shells])
 
     return PeriodicParameter(
         omega=omega,
