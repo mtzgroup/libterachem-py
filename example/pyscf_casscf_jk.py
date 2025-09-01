@@ -31,9 +31,12 @@ m = System.from_str("""
  C         -3.4847985218        0.1940919936        0.0000000000
 """)
 
-basis = "cc-pvdz"
+basis = "6-31gs"
 pq_thre = 1e-15
-threspdp = 0.0  # double precision
+thredp = 0.0
+thresp = 0.0
+# this is equivalent to a full FP64 precision calculation
+# also PySCF's default, and it does not have a mixed precision option
 
 with use(gpubox([0]), intbox):
     bi = populate_basis_shells(basis, m.atm_names)
@@ -58,8 +61,8 @@ with use(gpubox([0]), intbox):
                 np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
                 np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
             )
-            intbox.j_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm_cart, j_raw)
-            intbox.k_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm_cart, k_raw)
+            intbox.j_fock_gen(thresp, thredp, 1.0, 0.0, 0.0, dm_cart, j_raw)
+            intbox.k_fock_gen(thresp, thredp, 1.0, 0.0, 0.0, dm_cart, k_raw)
 
             # Transform back to PySCF spherical
             j_sph = bi.cartesian_to_spherical_order2(j_raw)
@@ -106,15 +109,15 @@ with use(gpubox([0]), intbox):
     mf.run()
 
     # PySCF CASSCF reference
-    mycas_pyscf = mcscf.CASSCF(mf, 6, 6)
-    mo = mycas_pyscf.sort_mo([17, 20, 21, 22, 23, 30])
+    mycas_pyscf = mcscf.CASSCF(mf, 2, 2)
+    mo = mycas_pyscf.sort_mo([21, 22])
     mycas_pyscf.verbose = 4
     mycas_pyscf.kernel(mo)
     print("**** CASSCF total energy (PySCF) =", mycas_pyscf.e_tot)
 
     # Overwrite the default get_jk to apply the new J/K builder
-    mycas_tc = mcscf.CASSCF(mf, 6, 6)
-    mo = mycas_tc.sort_mo([17, 20, 21, 22, 23, 30])
+    mycas_tc = mcscf.CASSCF(mf, 2, 2)
+    mo = mycas_tc.sort_mo([21, 22])
     mycas_tc.get_jk = get_jk  # type: ignore
     mycas_tc.verbose = 4
     mycas_tc.kernel(mo)
