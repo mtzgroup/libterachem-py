@@ -18,8 +18,8 @@ ANGL_LETTER_TO_INT = {"s": 0, "p": 1, "d": 2, "f": 3, "g": 4, "h": 5}
 
 def parse_atom(fh):
     basis = []
-    while l := next(fh, "").strip():
-        orb, n = l.split()
+    while li := next(fh, "").strip():
+        orb, n = li.split()
         bx = np.loadtxt(islice(fh, int(n)), dtype=float, unpack=True)  # alpha, coeff
         bx = np.copy(bx, order="C").reshape(2, -1)
         basis.append((ANGL_LETTER_TO_INT[orb.lower()], bx))
@@ -28,9 +28,9 @@ def parse_atom(fh):
 
 def parse_basis_file(fh):
     all_basis = {}
-    for l in fh:
-        if l.startswith("ATOM"):
-            all_basis[l.strip().split()[1]] = parse_atom(fh)
+    for li in fh:
+        if li.startswith("ATOM"):
+            all_basis[li.strip().split()[1]] = parse_atom(fh)
     return all_basis
 
 
@@ -56,7 +56,8 @@ class BasisInfo:
     to_atom_sph: NDArrayInt
     to_angmom_cart: NDArrayInt
     to_atom_cart: NDArrayInt
-    shells: list[tuple[NDArrayf64, NDArrayf64]]
+    ranges_atom_cart: list[list[NDArrayInt]]
+    shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]]
 
     def spherical_to_cartesian_order2(self, p: NDArrayf64) -> NDArrayf64:
         """
@@ -91,6 +92,15 @@ def populate_basis_shells(
     basis_name: str, atm_names: list[str], periodic: bool = False
 ) -> BasisInfo:
     """Prepare intbox with the given basis set and atoms."""
+    bi = build_basis_info(basis_name, atm_names)
+    initialize_integral_shells(bi.shells_by_angmom, periodic)
+    return bi
+
+
+def initialize_integral_shells(
+    shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]],
+    periodic: bool = False,
+):
     if periodic:
         from terachem import periodicbox
 
@@ -98,6 +108,12 @@ def populate_basis_shells(
     else:
         init_shell = intbox.init_shell
 
+    for angl, shells in enumerate(shells_by_angmom):
+        for i, alpha, coeff in shells:
+            init_shell(angl, i, len(alpha), alpha, coeff)
+
+
+def build_basis_info(basis_name: str, atm_names: list[str]) -> BasisInfo:
     with open(BASIS_PATH / basis_name, "r") as fh:
         basis = parse_basis_file(fh)
 
@@ -106,6 +122,7 @@ def populate_basis_shells(
     for i, atm in enumerate(atm_names):
         shells = basis[atm]
         for angl, (alpha, coeff) in shells:
+            coeff = normalize_shell(angl, alpha, coeff)
             shells_by_angmom[angl].append((i, alpha, coeff))
 
     # Ranges for each atoms
@@ -114,28 +131,20 @@ def populate_basis_shells(
 
     nao_cart = 0
     nao_sph = 0
-    bi_shells: list[tuple[NDArrayf64, NDArrayf64]] = []
     for angl, shells in enumerate(shells_by_angmom):
         snao_cart = (angl + 1) * (angl + 2) // 2  # Cartesian
         snao_sph = 2 * angl + 1  # Spherical
         for i, alpha, coeff in shells:
-            ranges_sph[i].append(slice(nao_sph, nao_sph + snao_sph))
-            ranges_cart[i].append(slice(nao_cart, nao_cart + snao_cart))
+            ranges_sph[i].append(np.arange(nao_sph, nao_sph + snao_sph))
+            ranges_cart[i].append(np.arange(nao_cart, nao_cart + snao_cart))
             nao_sph += snao_sph
             nao_cart += snao_cart
 
-            coeff = normalize_shell(angl, alpha, coeff)
-            init_shell(angl, i, len(alpha), alpha, coeff)
-            bi_shells.append((alpha, coeff))
-
     # Compute reordering indices
-    def _slices_to_perm(ranges: list[list[slice]]):
-        all_slices = chain.from_iterable(ranges)
-        to_atom = np.concatenate(
-            [np.arange(s.start, s.stop, dtype=np.intp) for s in all_slices]
-        )
+    def _slices_to_perm(ranges: list[list[NDArrayInt]]):
+        to_atom = np.concatenate(list(chain.from_iterable(ranges)))
         to_angmom = np.empty_like(to_atom)
-        to_angmom[to_atom] = np.arange(to_atom.size, dtype=np.intp)
+        to_angmom[to_atom] = np.arange(to_atom.size)
         return to_angmom, to_atom
 
     to_angmom_sph, to_atom_sph = _slices_to_perm(ranges_sph)
@@ -148,6 +157,7 @@ def populate_basis_shells(
         to_atom_sph=to_atom_sph,
         to_angmom_cart=to_angmom_cart,
         to_atom_cart=to_atom_cart,
-        shells=bi_shells,
+        ranges_atom_cart=ranges_cart,
+        shells_by_angmom=shells_by_angmom,
     )
     return bi

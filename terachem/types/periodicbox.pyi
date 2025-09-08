@@ -6,9 +6,11 @@ Ref:
 
 import numpy as np
 from numpy.typing import NDArray
-from typing import Protocol
 
-class LatticeVector(Protocol):
+from dataclasses import dataclass
+
+@dataclass
+class LatticeVector:
     r"""in au"""
 
     # R1.x, R1.y, R1.z, R2.x, R2.y, R2.z, R3.x, R3.y, R3.z
@@ -16,7 +18,8 @@ class LatticeVector(Protocol):
     # K1.x, K1.y, K1.z, K2.x, K2.y, K2.z, K3.x, K3.y, K3.z
     reciprocal_space: NDArray[np.float64]
 
-class LatticeInfo(Protocol):
+@dataclass
+class LatticeInfo:
     # in Bohr
     a: float
     # in Bohr
@@ -45,7 +48,8 @@ class LatticeInfo(Protocol):
     def print(self) -> None:
         pass
 
-class PerioidicThreshold(Protocol):
+@dataclass
+class PerioidicThreshold:
     r"""
     Cutoff for periodic images (summation over \vec{R} \in R^3), has nothing to do with Schwartz bound
     """
@@ -54,7 +58,8 @@ class PerioidicThreshold(Protocol):
     periodic_charge_cutoff_real: float
     periodic_charge_cutoff_reciprocal: float
 
-class PeriodicParameter(Protocol):
+@dataclass
+class PeriodicParameter:
     omega: float
     min_primitive_exponent: float
     max_primitive_exponent: float

@@ -48,7 +48,7 @@ def evaluate(hcore, fock, den, s, x):
 
 with use(gpubox([0]), periodicbox):
     bi = populate_basis_shells(basis, mol.atm_names, periodic=True)
-    periodic_params = setup_periodic_parameters(cell, bi.shells)
+    periodic_params = setup_periodic_parameters(cell, bi.shells_by_angmom)
     periodicbox.update_coors(pq_thre, mol.geometry, periodic_params)
 
     xyzq = np.c_[mol.geometry, mol.charges]
@@ -62,7 +62,7 @@ with use(gpubox([0]), periodicbox):
     x = invsqrtm_spd(s)
     den = fock2density(hcore, x)  # H core guess
 
-    energy_prev = 0.0
+    energy, energy_prev = 0.0, 0.0
     for step in range(maxiter):
         fock = np.copy(hcore)
         periodicbox.j_fock_gen(0.0, threspdp, 1.0, 0.0, den, fock)
