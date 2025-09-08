@@ -1,6 +1,7 @@
 from pathlib import Path
 from os import environ
 from itertools import islice, chain
+from typing import Self
 
 from terachem import intbox
 from attrs import define
@@ -87,12 +88,62 @@ class BasisInfo:
 
         return p_atom
 
+    @classmethod
+    def from_basis_file(cls, basis_name: str, atm_names: list[str]) -> Self:
+        with open(BASIS_PATH / basis_name, "r") as fh:
+            basis = parse_basis_file(fh)
+
+        # Group shells by angular momentum
+        shells_by_angmom = [[] for _ in range(MAX_ANGMOM + 1)]
+        for i, atm in enumerate(atm_names):
+            shells = basis[atm]
+            for angl, (alpha, coeff) in shells:
+                coeff = normalize_shell(angl, alpha, coeff)
+                shells_by_angmom[angl].append((i, alpha, coeff))
+
+        # Ranges for each atoms
+        ranges_sph = [[] for _ in range(len(atm_names))]
+        ranges_cart = [[] for _ in range(len(atm_names))]
+
+        nao_cart = 0
+        nao_sph = 0
+        for angl, shells in enumerate(shells_by_angmom):
+            snao_cart = (angl + 1) * (angl + 2) // 2  # Cartesian
+            snao_sph = 2 * angl + 1  # Spherical
+            for i, alpha, coeff in shells:
+                ranges_sph[i].append(np.arange(nao_sph, nao_sph + snao_sph))
+                ranges_cart[i].append(np.arange(nao_cart, nao_cart + snao_cart))
+                nao_sph += snao_sph
+                nao_cart += snao_cart
+
+        # Compute reordering indices
+        def _slices_to_perm(ranges: list[list[NDArrayInt]]):
+            to_atom = np.concatenate(list(chain.from_iterable(ranges)))
+            to_angmom = np.empty_like(to_atom)
+            to_angmom[to_atom] = np.arange(to_atom.size)
+            return to_angmom, to_atom
+
+        to_angmom_sph, to_atom_sph = _slices_to_perm(ranges_sph)
+        to_angmom_cart, to_atom_cart = _slices_to_perm(ranges_cart)
+
+        bi = cls(
+            nao_cart=nao_cart,
+            nao_sph=nao_sph,
+            to_angmom_sph=to_angmom_sph,
+            to_atom_sph=to_atom_sph,
+            to_angmom_cart=to_angmom_cart,
+            to_atom_cart=to_atom_cart,
+            ranges_atom_cart=ranges_cart,
+            shells_by_angmom=shells_by_angmom,
+        )
+        return bi
+
 
 def populate_basis_shells(
     basis_name: str, atm_names: list[str], periodic: bool = False
 ) -> BasisInfo:
     """Prepare intbox with the given basis set and atoms."""
-    bi = build_basis_info(basis_name, atm_names)
+    bi = BasisInfo.from_basis_file(basis_name, atm_names)
     initialize_integral_shells(bi.shells_by_angmom, periodic)
     return bi
 
@@ -111,53 +162,3 @@ def initialize_integral_shells(
     for angl, shells in enumerate(shells_by_angmom):
         for i, alpha, coeff in shells:
             init_shell(angl, i, len(alpha), alpha, coeff)
-
-
-def build_basis_info(basis_name: str, atm_names: list[str]) -> BasisInfo:
-    with open(BASIS_PATH / basis_name, "r") as fh:
-        basis = parse_basis_file(fh)
-
-    # Group shells by angular momentum
-    shells_by_angmom = [[] for _ in range(MAX_ANGMOM + 1)]
-    for i, atm in enumerate(atm_names):
-        shells = basis[atm]
-        for angl, (alpha, coeff) in shells:
-            coeff = normalize_shell(angl, alpha, coeff)
-            shells_by_angmom[angl].append((i, alpha, coeff))
-
-    # Ranges for each atoms
-    ranges_sph = [[] for _ in range(len(atm_names))]
-    ranges_cart = [[] for _ in range(len(atm_names))]
-
-    nao_cart = 0
-    nao_sph = 0
-    for angl, shells in enumerate(shells_by_angmom):
-        snao_cart = (angl + 1) * (angl + 2) // 2  # Cartesian
-        snao_sph = 2 * angl + 1  # Spherical
-        for i, alpha, coeff in shells:
-            ranges_sph[i].append(np.arange(nao_sph, nao_sph + snao_sph))
-            ranges_cart[i].append(np.arange(nao_cart, nao_cart + snao_cart))
-            nao_sph += snao_sph
-            nao_cart += snao_cart
-
-    # Compute reordering indices
-    def _slices_to_perm(ranges: list[list[NDArrayInt]]):
-        to_atom = np.concatenate(list(chain.from_iterable(ranges)))
-        to_angmom = np.empty_like(to_atom)
-        to_angmom[to_atom] = np.arange(to_atom.size)
-        return to_angmom, to_atom
-
-    to_angmom_sph, to_atom_sph = _slices_to_perm(ranges_sph)
-    to_angmom_cart, to_atom_cart = _slices_to_perm(ranges_cart)
-
-    bi = BasisInfo(
-        nao_cart=nao_cart,
-        nao_sph=nao_sph,
-        to_angmom_sph=to_angmom_sph,
-        to_atom_sph=to_atom_sph,
-        to_angmom_cart=to_angmom_cart,
-        to_atom_cart=to_atom_cart,
-        ranges_atom_cart=ranges_cart,
-        shells_by_angmom=shells_by_angmom,
-    )
-    return bi
