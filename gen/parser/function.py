@@ -39,7 +39,9 @@ def parse_function(tokens: SupportsNext[Token]) -> Function:
         match t.kind.name:
             case "KEYWORD":
                 # const double* exps,
-                # ^^^^^
+                # ^^^^^ ^^^^^^
+                if t.spelling == "struct":
+                    continue  # not needed for C++
                 current_arg.append(t.spelling)
             case "PUNCTUATION" if t.spelling in ["*", "&"]:
                 # const double* exps,
@@ -49,6 +51,12 @@ def parse_function(tokens: SupportsNext[Token]) -> Function:
                 # const double* exps,
                 #               ^^^^
                 current_arg.append(t.spelling)
+            case "PUNCTUATION" if t.spelling == "::":
+                # CIBox::CIBoxOptions CiBoxOpt
+                #      ^^
+                t = n(tokens)
+                assert t and t.kind.name == "IDENTIFIER"
+                current_arg[-1] += f"::{t.spelling}"
             case "PUNCTUATION" if t.spelling in ["[", "]"]:
                 # int n_grid[3],
                 #           ^ ^
@@ -61,11 +69,7 @@ def parse_function(tokens: SupportsNext[Token]) -> Function:
                 if current_arg:
                     arg_name = current_arg.pop()
                     args.append(
-                        Arg(
-                            " ".join(current_arg).replace(" *", "*").replace(" &", "&"),
-                            arg_name,
-                            clean_docs(current_docs),
-                        )
+                        Arg(join_type(current_arg), arg_name, clean_docs(current_docs))
                     )
                     current_arg, current_docs = [], []
                 if t.spelling == ")":
@@ -85,4 +89,8 @@ def parse_function(tokens: SupportsNext[Token]) -> Function:
                     f"Unexpected token: {t.kind.name} {t.spelling}"
                 )
 
-    return Function(return_type=" ".join(return_type), name=function_name, args=args)
+    return Function(return_type=join_type(return_type), name=function_name, args=args)
+
+
+def join_type(type_fragments: list[str]) -> str:
+    return " ".join(type_fragments).replace(" *", "*").replace(" &", "&")

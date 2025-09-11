@@ -1,9 +1,13 @@
+from terachem.types.cibox import ActiveSpaceInfo, CIBoxOptions
+from .typing import NDArrayf64
+
 import numpy as np
 from attrs import define
 
 from contextlib import contextmanager
 from logging import getLogger
 from typing import Callable, Protocol
+
 
 logger = getLogger(__name__)
 
@@ -27,10 +31,10 @@ def use(*boxes: TCBox):
 
 
 @define
-class WrappedBox:
+class WrappedBox[T]:
     startup: Callable[[], None]
     shutdown: Callable[[], None]
-    _inner: TCBox
+    _inner: T
 
     def __getattr__(self, name: str):
         return getattr(self._inner, name)
@@ -55,3 +59,33 @@ def gpubox(
         gpubox.GPUBox.shutdown()
 
     return WrappedBox(_startup, _shutdown, gpubox.GPUBox)
+
+
+def cibox(
+    active_space_info: ActiveSpaceInfo,
+    o_energy: NDArrayf64,
+    nmo: int,
+    cibox_opt: CIBoxOptions,
+    e_core: float,
+    h_frz: NDArrayf64,
+    v_tuvw: NDArrayf64,
+    use_davidson: bool,
+) -> TCBox:
+    from terachem import cibox as tc_cibox
+
+    def _startup():
+        tc_cibox.startup(
+            active_space_info,
+            o_energy,
+            nmo,
+            cibox_opt,
+            e_core,
+            h_frz,
+            v_tuvw,
+            use_davidson,
+        )
+
+    def _shutdown():
+        tc_cibox.shutdown()
+
+    return WrappedBox(_startup, _shutdown, tc_cibox)

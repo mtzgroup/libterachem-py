@@ -10,16 +10,20 @@ TYPE_CPP2PY = {
     "double": "float",
     "double&": "float",
     "double*": "NDArray[np.float64]",
+    "double**": "NDArray[np.float64]",
     "int": "int",
     "size_t": "int",
     "int*": "NDArray[np.int32]",
     "bool": "bool",
     "char* const*": "list[str]",
     "PeriodicParameter": "PeriodicParameter",
+    "CiBox::ActiveSpaceInfo": "ActiveSpaceInfo",
+    "CiBox::CiBoxOptions": "CIBoxOptions",
 }
 
 TYPE_EXTRA = {
     "PeriodicBox": "from .types.periodicbox import PeriodicParameter",
+    "CIBox": "from .types.cibox import ActiveSpaceInfo, CIBoxOptions",
 }
 
 

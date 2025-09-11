@@ -68,7 +68,7 @@ def _args_transform(args: list[Arg]) -> Generator[tuple[str, str, str], None, No
     for arg in args:
         lit = f'"{arg.name}"_a'
         match arg.arg_type.removeprefix("const "):
-            case "double*":
+            case "double*" | "double**":
                 yield f"pycarray_t<double> {arg.name}", f"arrd({arg.name})", lit
             case "int*":
                 yield f"pycarray_t<int> {arg.name}", f"arri({arg.name})", lit
@@ -80,6 +80,10 @@ def _args_transform(args: list[Arg]) -> Generator[tuple[str, str, str], None, No
                 )
             case "PeriodicParameter":
                 yield f"PeriodicBox::PeriodicParameter {arg.name}", arg.name, lit
+            case "ActiveSpaceInfo":
+                yield f"CiBox::ActiveSpaceInfo {arg.name}", arg.name, lit
+            case "CIBoxOptions":
+                yield f"CiBox::CiBoxOptions {arg.name}", arg.name, lit
             case _:
                 yield f"{arg.arg_type} {arg.name}", arg.name, lit
 

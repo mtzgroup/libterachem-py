@@ -11,7 +11,7 @@ ifeq ($(origin CXX), default)
 endif
 CXXFLAGS := -O3 -Wall -shared -std=c++17 -fPIC
 INCLUDES := $(shell python3 -m pybind11 --includes) -I$(PREFIX)/include -I$(BLASINC) -I$(CUDAINC)
-LIBS := -L$(PREFIX)/lib -lintbox -lperiodicbox -lgpubox -lcpubox -ltensorbox -lgridbox -ldftbox -lxc -lm $(LDBLAS) $(LDCUDA)
+LIBS := -L$(PREFIX)/lib -lintbox -lperiodicbox -lgpubox -lcpubox -ltensorbox -lgridbox -ldftbox -lcibox -lxc -lm $(LDBLAS) $(LDCUDA)
 
 SRCDIR := src
 SRCS := $(shell find $(SRCDIR) -name "*.cpp")
@@ -41,6 +41,7 @@ generate:
 	python -m gen box "gridbox" "GridBox"
 	python -m gen box "dftbox" "DftBox"
 	python -m gen box "periodicbox" "PeriodicBox"
+	python -m gen box "cibox" "CIBox" --header "dcibox.h"
 	python -m gen lib
 
 wheel:

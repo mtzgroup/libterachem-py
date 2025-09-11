@@ -7,10 +7,12 @@ from logging import getLogger
 logger = getLogger(__name__)
 
 ALLOWED_TYPES = set(TYPE_CPP2PY.keys())
+# TODO: get rid of bare double** return values
+RV_ALLOWED_TYPES = ALLOWED_TYPES - {"double**"}
 
 
 def _check_types(fn: Function) -> bool:
-    r = fn.return_type.removeprefix("const ") in ALLOWED_TYPES and all(
+    r = fn.return_type.removeprefix("const ") in RV_ALLOWED_TYPES and all(
         arg.arg_type.removeprefix("const ") in ALLOWED_TYPES for arg in fn.args
     )
     if not r:

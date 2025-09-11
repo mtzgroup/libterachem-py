@@ -29,6 +29,15 @@ public:
     operator T const*() { ensure1(a); return a.template unchecked<1>().data(0); }
     operator T *() { ensure1(a); return a.template mutable_unchecked<1>().mutable_data(0); }
 
+    operator const T **() {
+        auto au = a.template unchecked<2>();
+        const T** r = (const T**)malloc(sizeof(T*) * au.shape(0));
+        for (int i = 0; i < au.shape(0); i++) {
+            r[i] = au.data(i, 0);
+        }
+        return r;
+    }
+
     operator T **() {
         auto au = a.template mutable_unchecked<2>();
         T** r = (T**)malloc(sizeof(T*) * au.shape(0));
@@ -71,6 +80,10 @@ public:
     list_str(std::vector<const char*>& a) : a(a) {}
 
     operator char const* const*() {
+        return a.data();
+    }
+
+    operator char**() {
         char** r = (char**)malloc(sizeof(char*) * a.size());
         for (int i = 0; i < a.size(); i++) {
             r[i] = (char*)a[i];

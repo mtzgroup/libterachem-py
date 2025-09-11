@@ -1,4 +1,4 @@
-from attrs import define
+from attrs import frozen
 import numpy as np
 
 from .units import Bohr
@@ -10,25 +10,41 @@ from pathlib import Path
 from typing import Self
 
 
-@define
+@frozen
 class System:
     atm_names: list[str]
     geometry: NDArrayf64  # in Bohr
+    net_charge: int = 0
+    multiplicity: int = 1
 
     @cached_property
     def charges(self) -> list[int]:
         return atomic_numbers[self.atm_names]
 
+    @cached_property
+    def n_electrons(self) -> int:
+        return int(np.sum(self.charges) - self.net_charge)
+
+    @cached_property
+    def n_alpha_electrons(self) -> int:
+        return (self.n_electrons + self.multiplicity - 1) // 2
+
+    @cached_property
+    def n_beta_electrons(self) -> int:
+        return (self.n_electrons - self.multiplicity + 1) // 2
+
     @classmethod
-    def from_str(cls, s: str, /, *, unit: str = "Angstrom") -> Self:
+    def from_str(cls, s: str, /, *, unit: str = "Angstrom", **kwargs) -> Self:
         fields = (line.split() for line in s.strip().splitlines())
         atmn, geom = zip(*((fd[0], [fd[1], fd[2], fd[3]]) for fd in fields))
         geom = np.array(geom, dtype=np.float64)
         if unit == "Angstrom":
             geom /= Bohr
-        return cls(atm_names=atmn, geometry=geom)
+        return cls(atm_names=list(atmn), geometry=geom, **kwargs)
 
     @classmethod
-    def from_xyzfile(cls, fname: Path | str, /, *, unit: str = "Angstrom") -> Self:
+    def from_xyzfile(
+        cls, fname: Path | str, /, *, unit: str = "Angstrom", **kwargs
+    ) -> Self:
         s = Path(fname).read_text().split("\n", 2)[2]
-        return cls.from_str(s, unit=unit)
+        return cls.from_str(s, unit=unit, **kwargs)

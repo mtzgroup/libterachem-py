@@ -51,15 +51,20 @@ def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None
                 t = n(tokens)
             case "KEYWORD" if t.spelling == "namespace":
                 t = n(tokens)
+                assert t
                 ns = t.spelling
                 if ns in NAMESPACE_BLACKLIST:
-                    while not m((t := n(tokens)), "PUNCTUATION", "}"):
-                        pass
-                    t = n(tokens)
+                    t = skip_block(tokens)
                     continue
                 namespace_stack.append(ns)
                 assert m((t := n(tokens)), "PUNCTUATION", "{")
                 t = n(tokens)
+            case "KEYWORD" if t.spelling == "struct":
+                t = n(tokens)
+                t = n(tokens)
+                if t and t.spelling == "{":
+                    t = skip_block(tokens)
+                continue
             case "PUNCTUATION" if t.spelling == "}":
                 if namespace_stack:
                     namespace_stack.pop()
@@ -69,6 +74,13 @@ def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None
                 t = n(tokens)
             case _:
                 t = n(tokens)
+
+
+def skip_block(tokens: SupportsNext[Token]) -> Token | None:
+    while (t := n(tokens)) is not None:
+        if m(t, "PUNCTUATION", "}"):
+            break
+    return n(tokens)
 
 
 def extract_all_signatures(fname: str) -> tuple[list[Function], list[Class]]:
@@ -81,6 +93,7 @@ def extract_all_signatures(fname: str) -> tuple[list[Function], list[Class]]:
     #    print(t.kind, t.spelling)
     # return []
 
+    assert tu.cursor
     fnk = list(parse(tu.get_tokens(extent=tu.cursor.extent)))
     return (
         [fn for fn in fnk if isinstance(fn, Function)],
