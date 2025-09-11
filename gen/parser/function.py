@@ -65,6 +65,10 @@ def parse_function(tokens: SupportsNext[Token]) -> Function:
                 # int n_grid[3],
                 #            ^
                 current_arg[-2] += "*"  # NOTE: hack, degrade array to pointer
+            case "PUNCTUATION" if t.spelling == "=":
+                # int symmetry = 1,
+                #              ^
+                t = n(tokens)  # TODO: handle default value
             case "PUNCTUATION" if t.spelling in [",", ")"]:
                 if current_arg:
                     arg_name = current_arg.pop()
