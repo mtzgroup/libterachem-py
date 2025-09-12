@@ -3,6 +3,8 @@ from .filter import filter_functions, filter_classes
 from .template_cpp import gen_cpp, gen_hpp
 from .template_pyi import gen_pyi
 from .template_lib import gen_lib
+from .template_jlcxx import gen_cpp as gen_jlcxx, gen_hpp as gen_jlcxx_hpp
+from .template_jllib import gen_lib as gen_jl_lib, gen_cmakelists, gen_jl_module
 
 import argparse
 from os import environ
@@ -28,13 +30,36 @@ def handle_box_command(args):
     (srcdir / f"{args.box}.cpp").write_text(cpp)
     (srcdir / f"{args.box}.hpp").write_text(hpp)
 
+    jl_base = Path(environ.get("LIBTCJL_BASE", "../LibTeraChem.jl"))
+    if not jl_base.exists():
+        return
+
+    jlcxx = gen_jlcxx(args.box, args.prefix, fns, kls)
+    jlcxx_hpp = gen_jlcxx_hpp(args.box)
+
+    jlcxx_dir = jl_base / "cpp"
+    (jlcxx_dir / f"{args.box}.cpp").write_text(jlcxx)
+    (jlcxx_dir / f"{args.box}.hpp").write_text(jlcxx_hpp)
+
 
 def handle_lib_command(args):
-    """Generate src/lib.cpp."""
+    """Generate library entrypoints."""
     boxes = [p.stem for p in Path("src").glob("*box.hpp")]
     types = [p.stem for p in Path("src/types").glob("*box.hpp")]
     lib = gen_lib(boxes, types)
     (Path("src") / "lib.cpp").write_text(lib)
+
+    jl_base = Path(environ.get("LIBTCJL_BASE", "../LibTeraChem.jl"))
+    if not jl_base.exists():
+        return
+
+    boxes = [p.stem for p in (jl_base / "cpp").glob("*box.cpp")]
+    jl_module = gen_jl_module(boxes)
+    jl_lib = gen_jl_lib(boxes)
+    jl_cmakelists = gen_cmakelists(boxes)
+    (jl_base / "src" / "LibTeraChem.jl").write_text(jl_module)
+    (jl_base / "cpp" / "lib.cpp").write_text(jl_lib)
+    (jl_base / "cpp" / "CMakeLists.txt").write_text(jl_cmakelists)
 
 
 def main():
@@ -55,7 +80,7 @@ def main():
     )
     box_parser.set_defaults(func=handle_box_command)
 
-    lib_parser = subparsers.add_parser("lib", help="Generate src/lib.cpp")
+    lib_parser = subparsers.add_parser("lib", help="Generate library entrypoints")
     lib_parser.set_defaults(func=handle_lib_command)
 
     args = parser.parse_args()

@@ -46,6 +46,10 @@ make wheel
 # You can then pip install the wheel file produced in `dist/`
 ```
 
+#### `LibTeraChem.jl`
+
+Currently the code generator also generates the Julia bindings if `LIBTCJL_BASE` (default to `../LibTeraChem.jl`) exists.
+
 #### Adding support for a new Box
 
 In `Makefile`, add a line under `generate` target:
