@@ -28,20 +28,20 @@ pq_thre = 1e-15
 threspdp = 0.0  # double precision
 
 with use(gpubox([0]), intbox):
-    bi = populate_basis_shells(basis, m.atm_names)
+    bi = populate_basis_shells(intbox, basis, m.atm_names)
     intbox.update_coors(pq_thre, m.geometry)
 
     def get_jk(mol, dm, *args, **kwargs):
         # PySCF represents quantities in spherical basis
-        dm_cart = bi.spherical_to_cartesian_order2(dm)
+        dm_cart = bi.spherical_to_cartesian_order2(intbox, dm)
         # zero out, since intbox accumulates
-        j, k = (
-            np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
-            np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
-        )
+        j = np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64)
+        k = np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64)
         intbox.j_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, dm_cart, j)
         intbox.k_fock_sym(0.0, threspdp, 1.0, 0.0, 0.0, dm_cart, k)
-        return bi.cartesian_to_spherical_order2(j), bi.cartesian_to_spherical_order2(k)
+        j_sph = bi.cartesian_to_spherical_order2(intbox, j)
+        k_sph = bi.cartesian_to_spherical_order2(intbox, k)
+        return j_sph, k_sph
 
     mol = gto.M(atom=list(zip(m.atm_names, m.geometry)), basis=basis, unit="Bohr")
     # PySCF HF reference

@@ -28,7 +28,7 @@ maxiter = 30
 energy_conv = 1.0e-6
 drms_conv = 1.0e-3
 
-nocc = np.sum(mol.charges) // 2
+nocc = mol.n_electrons // 2
 
 
 def fock2density(fock, x):
@@ -47,7 +47,7 @@ def evaluate(hcore, fock, den, s, x):
 
 
 with use(gpubox([0]), periodicbox):
-    bi = populate_basis_shells(basis, mol.atm_names, periodic=True)
+    bi = populate_basis_shells(periodicbox, basis, mol.atm_names)
     periodic_params = setup_periodic_parameters(cell, bi.shells_by_angmom)
     periodicbox.update_coors(pq_thre, mol.geometry, periodic_params)
 

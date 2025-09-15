@@ -82,7 +82,7 @@ def fock2evcmo(fock, x):
 
 
 with use(gpubox([0]), intbox):
-    bi = populate_basis_shells(basis, mol.atm_names)
+    bi = populate_basis_shells(intbox, basis, mol.atm_names)
     intbox.update_coors(pq_thre, mol.geometry)
 
     hcore = np.zeros((bi.nao_cart, bi.nao_cart))
@@ -101,7 +101,7 @@ with use(gpubox([0]), intbox):
 
     evals, c_mo = fock2evcmo(fock, x)
     h_frz, e_core, v_tuvw = build_integrals(
-        active_space, c_mo, hcore, e_nuc, thresp, thredp
+        intbox, active_space, c_mo, hcore, e_nuc, thresp, thredp
     )
 
     with use(

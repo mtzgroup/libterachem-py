@@ -39,7 +39,7 @@ thresp = 0.0
 # also PySCF's default, and it does not have a mixed precision option
 
 with use(gpubox([0]), intbox):
-    bi = populate_basis_shells(basis, m.atm_names)
+    bi = populate_basis_shells(intbox, basis, m.atm_names)
     intbox.update_coors(pq_thre, m.geometry)
 
     def get_jk(mol, dm, with_j=True, with_k=True, *args, **kwargs):
@@ -54,19 +54,17 @@ with use(gpubox([0]), intbox):
             dm_i = dms[i]
 
             # Transform PySCF spherical to TeraChem cartesian
-            dm_cart = bi.spherical_to_cartesian_order2(dm_i)
+            dm_cart = bi.spherical_to_cartesian_order2(intbox, dm_i)
 
             # Compute J and K matrices
-            j_raw, k_raw = (
-                np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
-                np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64),
-            )
+            j_raw = np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64)
+            k_raw = np.zeros((bi.nao_cart, bi.nao_cart), dtype=np.float64)
             intbox.j_fock_gen(thresp, thredp, 1.0, 0.0, 0.0, dm_cart, j_raw)
             intbox.k_fock_gen(thresp, thredp, 1.0, 0.0, 0.0, dm_cart, k_raw)
 
             # Transform back to PySCF spherical
-            j_sph = bi.cartesian_to_spherical_order2(j_raw)
-            k_sph = bi.cartesian_to_spherical_order2(k_raw)
+            j_sph = bi.cartesian_to_spherical_order2(intbox, j_raw)
+            k_sph = bi.cartesian_to_spherical_order2(intbox, k_raw)
 
             if with_j:
                 vj_list.append(j_sph)

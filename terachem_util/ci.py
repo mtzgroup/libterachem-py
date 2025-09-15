@@ -5,7 +5,7 @@ from .context import cibox
 from .typing import NDArrayf64
 
 from contextlib import contextmanager
-from typing import Generator
+from typing import Generator, Protocol, Callable
 
 __all__ = [
     "cibox",
@@ -54,7 +54,17 @@ def declare_davidson_options(
     opts.dav_opt = dav_opt
 
 
+class JKBuilder(Protocol):
+    j_fock_gen: Callable[
+        [float, float, float, float, float, NDArrayf64, NDArrayf64], None
+    ]
+    k_fock_sym: Callable[
+        [float, float, float, float, float, NDArrayf64, NDArrayf64], None
+    ]
+
+
 def build_integrals(
+    intbox: JKBuilder,
     asp: ActiveSpaceInfo,
     C_mo: NDArrayf64,
     hcore: NDArrayf64,
@@ -63,14 +73,17 @@ def build_integrals(
     thredp: float = 0.0,
 ) -> tuple[NDArrayf64, float, NDArrayf64]:
     n_closed, n_active = asp.num_closed_orbitals, asp.num_active_orbitals
-    h_frz, e_core = compute_h_frz_and_e_core(C_mo, hcore, n_closed, thresp, thredp)
+    h_frz, e_core = compute_h_frz_and_e_core(
+        intbox, C_mo, hcore, n_closed, thresp, thredp
+    )
     e_core += e_nuc
     C_act = C_mo[:, n_closed : n_closed + n_active]
-    v_tuvw = compute_v_tuvw(C_act, thresp, thredp)
+    v_tuvw = compute_v_tuvw(intbox, C_act, thresp, thredp)
     return h_frz, e_core, v_tuvw
 
 
 def compute_h_frz_and_e_core(
+    intbox: JKBuilder,
     C_mo: NDArrayf64,
     hcore_ao: NDArrayf64,
     num_closed: int,
@@ -98,8 +111,6 @@ def compute_h_frz_and_e_core(
         h_frz: MO-space frozen-core one-electron operator, shape (nmo, nmo).
         e_core: Scalar frozen-core energy (without extra corrections).
     """
-    from terachem import intbox
-
     nao, nmo = C_mo.shape
     assert hcore_ao.shape == (nao, nao)
     assert 0 <= num_closed <= nmo
@@ -135,6 +146,7 @@ def compute_h_frz_and_e_core(
 
 
 def compute_v_tuvw(
+    intbox: JKBuilder,
     C_active: NDArrayf64,
     thresp: float = 0.0,
     thredp: float = 0.0,
@@ -157,8 +169,6 @@ def compute_v_tuvw(
         v_tuvw: array of shape (n_act^2, n_act^2) in row-major order,
           where the mapping is [t,u,v,w] -> [t*n_act + u, v*n_act + w].
     """
-    from terachem import intbox
-
     nao, n_act = C_active.shape
 
     v = np.zeros((n_act, n_act, n_act, n_act), dtype=np.float64)

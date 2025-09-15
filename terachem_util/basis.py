@@ -1,9 +1,8 @@
 from pathlib import Path
 from os import environ
 from itertools import islice, chain
-from typing import Self
+from typing import Self, Protocol, Callable
 
-from terachem import intbox
 from attrs import define
 import numpy as np
 
@@ -49,6 +48,11 @@ def normalize_shell(angl, alpha, coeff):
     return c1
 
 
+class BasisConverter(Protocol):
+    spherical_to_cartesian: Callable[[NDArrayf64, NDArrayf64], None]
+    cartesian_to_spherical: Callable[[NDArrayf64, NDArrayf64], None]
+
+
 @define
 class BasisInfo:
     nao_cart: int
@@ -60,7 +64,9 @@ class BasisInfo:
     ranges_atom_cart: list[list[NDArrayInt]]
     shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]]
 
-    def spherical_to_cartesian_order2(self, p: NDArrayf64) -> NDArrayf64:
+    def spherical_to_cartesian_order2(
+        self, intbox: BasisConverter, p: NDArrayf64
+    ) -> NDArrayf64:
         """
         Transform a order-2 tensor from spherical basis (atom-major)
         to cartesian basis (angular momentum-major).
@@ -74,7 +80,9 @@ class BasisInfo:
 
         return p_cart
 
-    def cartesian_to_spherical_order2(self, p: NDArrayf64) -> NDArrayf64:
+    def cartesian_to_spherical_order2(
+        self, intbox: BasisConverter, p: NDArrayf64
+    ) -> NDArrayf64:
         """
         Transform a order-2 tensor from cartesian basis (angular momentum-major)
         to spherical basis (atom-major).
@@ -139,26 +147,24 @@ class BasisInfo:
         return bi
 
 
+class ShellInitializer(Protocol):
+    init_shell: Callable[[int, int, int, NDArrayf64, NDArrayf64], None]
+
+
 def populate_basis_shells(
-    basis_name: str, atm_names: list[str], periodic: bool = False
+    box: ShellInitializer, basis_name: str, atm_names: list[str]
 ) -> BasisInfo:
     """Prepare intbox with the given basis set and atoms."""
     bi = BasisInfo.from_basis_file(basis_name, atm_names)
-    initialize_integral_shells(bi.shells_by_angmom, periodic)
+    initialize_integral_shells(box, bi.shells_by_angmom)
     return bi
 
 
 def initialize_integral_shells(
+    box: ShellInitializer,
     shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]],
-    periodic: bool = False,
 ):
-    if periodic:
-        from terachem import periodicbox
-
-        init_shell = periodicbox.init_shell
-    else:
-        init_shell = intbox.init_shell
-
+    init_shell = box.init_shell
     for angl, shells in enumerate(shells_by_angmom):
         for i, alpha, coeff in shells:
             init_shell(angl, i, len(alpha), alpha, coeff)

@@ -28,7 +28,7 @@ maxiter = 30
 energy_conv = 1.0e-6
 drms_conv = 1.0e-3
 
-nocc = np.sum(mol.charges) // 2
+nocc = mol.n_electrons // 2
 e_nuc = nn_repulsion(mol.geometry, mol.charges)
 
 
@@ -48,7 +48,7 @@ def evaluate(hcore, fock, den, s, x):
 
 
 with use(gpubox([0]), intbox):
-    bi = populate_basis_shells(basis, mol.atm_names)
+    bi = populate_basis_shells(intbox, basis, mol.atm_names)
     intbox.update_coors(pq_thre, mol.geometry)
 
     hcore = np.zeros((bi.nao_cart, bi.nao_cart))
@@ -61,7 +61,7 @@ with use(gpubox([0]), intbox):
     x = invsqrtm_spd(s)
     den = fock2density(hcore, x)  # H core guess
 
-    energy_prev = 0.0
+    energy, energy_prev = 0.0, 0.0
     for step in range(maxiter):
         fock = np.copy(hcore)
         intbox.j_fock_gen(0.0, threspdp, 1.0, 0.0, 0.0, den, fock)

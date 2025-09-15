@@ -13,7 +13,7 @@ def test_overlap():
     pq_thre = 1e-15
 
     with use(intbox):
-        bi = populate_basis_shells("sto-3g", atm_names)
+        bi = populate_basis_shells(intbox, "sto-3g", atm_names)
         intbox.update_coors(pq_thre, coords / Bohr)
         s = np.empty((bi.nao_cart, bi.nao_cart))
         intbox.overlap(s)
@@ -61,15 +61,14 @@ def test_transformation_roundtrip(case):
     """Test spherical -> cartesian -> spherical roundtrip for various cases."""
     test_case = TRANSFORMATION_CASES[case]
     basis = test_case["basis"]
-    pq_thre = 1e-15
 
     with use(intbox):
-        bi = populate_basis_shells(basis, test_case["atm_names"])
+        bi = populate_basis_shells(intbox, basis, test_case["atm_names"])
 
         # Test spherical to cartesian roundtrip
         m1 = test_case["matrix_creator"](bi.nao_sph)
-        m1_cart = bi.spherical_to_cartesian_order2(m1)
-        m1_round = bi.cartesian_to_spherical_order2(m1_cart)
+        m1_cart = bi.spherical_to_cartesian_order2(intbox, m1)
+        m1_round = bi.cartesian_to_spherical_order2(intbox, m1_cart)
 
         # Check dimensions
         assert m1_cart.shape == (bi.nao_cart, bi.nao_cart)
@@ -101,10 +100,9 @@ LINEARITY_CASES = {
 def test_transformation_linearity(case):
     """Test that transformations are linear operations."""
     test_case = LINEARITY_CASES[case]
-    pq_thre = 1e-15
 
     with use(intbox):
-        bi = populate_basis_shells(test_case["basis"], test_case["atm_names"])
+        bi = populate_basis_shells(intbox, test_case["basis"], test_case["atm_names"])
 
         # Create test matrices
         m1 = test_case["matrix1_creator"](bi.nao_sph)
@@ -114,9 +112,9 @@ def test_transformation_linearity(case):
         a, b = test_case["coeff1"], test_case["coeff2"]
         combined = a * m1 + b * m2
 
-        combined_cart = bi.spherical_to_cartesian_order2(combined)
-        m1_cart = bi.spherical_to_cartesian_order2(m1)
-        m2_cart = bi.spherical_to_cartesian_order2(m2)
+        combined_cart = bi.spherical_to_cartesian_order2(intbox, combined)
+        m1_cart = bi.spherical_to_cartesian_order2(intbox, m1)
+        m2_cart = bi.spherical_to_cartesian_order2(intbox, m2)
         expected_cart = a * m1_cart + b * m2_cart
 
         assert np.allclose(
@@ -141,15 +139,14 @@ STRUCTURE_CASES = {
 def test_transformation_structure_preservation(case):
     """Test that transformations preserve matrix structure and relationships."""
     test_case = STRUCTURE_CASES[case]
-    pq_thre = 1e-15
 
     with use(intbox):
-        bi = populate_basis_shells(test_case["basis"], test_case["atm_names"])
+        bi = populate_basis_shells(intbox, test_case["basis"], test_case["atm_names"])
 
         # Create matrix with known structure
         m_struct = test_case["matrix_creator"](bi.nao_sph)
-        m_struct_cart = bi.spherical_to_cartesian_order2(m_struct)
-        m_struct_round = bi.cartesian_to_spherical_order2(m_struct_cart)
+        m_struct_cart = bi.spherical_to_cartesian_order2(intbox, m_struct)
+        m_struct_round = bi.cartesian_to_spherical_order2(intbox, m_struct_cart)
 
         # Check that relative relationships are preserved
         if not np.isclose(m_struct_round[0, 0], 0.0, atol=1e-12):
