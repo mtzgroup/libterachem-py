@@ -83,7 +83,7 @@ def skip_block(tokens: SupportsNext[Token]) -> Token | None:
     return n(tokens)
 
 
-def extract_all_signatures(fname: str) -> tuple[list[Function], list[Class]]:
+def extract_all_signatures(fname: Path | str) -> tuple[list[Function], list[Class]]:
     s = Path(fname).read_text()
     idx = clang.cindex.Index.create()
     tu = idx.parse(

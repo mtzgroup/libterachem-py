@@ -40,8 +40,8 @@ generate:
 	python -m gen box "gpubox" "GPUBox"
 	python -m gen box "gridbox" "GridBox"
 	python -m gen box "dftbox" "DftBox"
-	python -m gen box "periodicbox" "PeriodicBox"
-	python -m gen box "cibox" "CIBox" --header "dcibox.h"
+	python -m gen box "periodicbox" "PeriodicBox" --no-jl
+	python -m gen box "cibox" "CIBox" --header "dcibox.h" --no-jl
 	python -m gen lib
 
 wheel:

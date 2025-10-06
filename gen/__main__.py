@@ -31,7 +31,7 @@ def handle_box_command(args):
     (srcdir / f"{args.box}.hpp").write_text(hpp)
 
     jl_base = Path(environ.get("LIBTCJL_BASE", "../LibTeraChem.jl"))
-    if not jl_base.exists():
+    if not jl_base.exists() or not args.jl:
         return
 
     jlcxx = gen_jlcxx(args.box, args.prefix, fns, kls)
@@ -77,6 +77,12 @@ def main():
         "--header",
         help="Name of the header file to parse, default to <box>.h",
         default=None,
+    )
+    box_parser.add_argument(
+        "--jl",
+        action=argparse.BooleanOptionalAction,
+        help="Generate Julia binding, default to True",
+        default=True,
     )
     box_parser.set_defaults(func=handle_box_command)
 
