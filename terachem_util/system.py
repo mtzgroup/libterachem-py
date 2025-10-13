@@ -1,4 +1,4 @@
-from attrs import frozen
+from attrs import frozen, evolve
 import numpy as np
 
 from .units import Bohr
@@ -48,3 +48,12 @@ class System:
     ) -> Self:
         s = Path(fname).read_text().split("\n", 2)[2]
         return cls.from_str(s, unit=unit, **kwargs)
+
+    def with_(
+        self, /, *, charge: int | None = None, spinmult: int | None = None
+    ) -> Self:
+        return evolve(
+            self,
+            **({"net_charge": charge} if charge is not None else {}),
+            **({"multiplicity": spinmult} if spinmult is not None else {}),
+        )

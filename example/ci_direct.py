@@ -14,7 +14,7 @@ from terachem_util.ci import (
 from terachem_util.basis import populate_basis_shells
 from terachem_util.classical import nn_repulsion
 from terachem_util.system import System
-from terachem_util.linalg import invsqrtm_spd
+from terachem_util.linalg import invsqrtm_spd, diagonalize_fock, build_density
 
 import numpy as np
 
@@ -70,15 +70,7 @@ e_nuc = nn_repulsion(mol.geometry, mol.charges)
 def load_c0_to_density(c0_file):
     c0 = np.fromfile(c0_file, dtype=np.float64)
     c0 = c0.reshape((int(len(c0) ** 0.5), -1))
-    c_occ = c0[:, :nocc]
-    return (c_occ @ c_occ.T) * 2
-
-
-def fock2evcmo(fock, x):
-    fockp = x @ fock @ x
-    evals, cp = np.linalg.eigh(fockp)
-    c = x @ cp
-    return evals, c
+    return build_density(c0, nocc)
 
 
 with use(gpubox([0]), intbox):
@@ -99,7 +91,7 @@ with use(gpubox([0]), intbox):
     intbox.j_fock_gen(thresp, thredp, 1.0, 0.0, 0.0, den, fock)
     intbox.k_fock_sym(thresp, thredp, -0.5, 0.0, 0.0, den, fock)
 
-    evals, c_mo = fock2evcmo(fock, x)
+    evals, c_mo = diagonalize_fock(fock, x)
     h_frz, e_core, v_tuvw = build_integrals(
         intbox, active_space, c_mo, hcore, e_nuc, thresp, thredp
     )
