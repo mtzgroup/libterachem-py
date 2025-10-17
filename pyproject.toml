@@ -16,6 +16,7 @@ classifiers = [
   "Programming Language :: C++",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
   "attrs",
@@ -32,16 +33,4 @@ reproducible = false
 hooks.custom = {}  # hatch_build.py handles the .so file
 
 [tool.hatch.metadata]
-hooks.custom = { base_version = "2025.8.1" } # hatch_build.py handles the version string
-
-[tool.hatch.envs.default]
-dependencies = [
-  "pytest",
-  "ruff",
-]
-[tool.hatch.envs.default.scripts]
-test = 'PYTHONPATH="$PWD:$PYTHONPATH" pytest {args:tests}'
-fmt = "ruff format ."
-
-[[tool.hatch.envs.all.matrix]]
-python = ["3.12"]
+hooks.custom = { base_version = "2025.10.0" } # hatch_build.py handles the version string

@@ -9,5 +9,5 @@ dependencies:
 - pre-commit
 - pybind11
 - pytest
-- python=3.12
+- python=3.13
 - python-clang

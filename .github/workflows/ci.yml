@@ -40,7 +40,7 @@ jobs:
     runs-on: [self-hosted, 2gpus]
     needs: setup
     container:
-      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.1.1-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
       volumes:
         - /data/actions-scratch/${{ github.run_id }}:/_work
         - /data/actions-cache:/_cache
@@ -56,11 +56,11 @@ jobs:
       fail-fast: false
       max-parallel: 1  # sequential
       matrix:
-        PYTHON_VERSION: ['3.12', '3.13']
+        PYTHON_VERSION: ['3.12', '3.13', '3.14']
     runs-on: self-hosted
     needs: [build-terachem]
     container:
-      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.1.1-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
       volumes:
         - /data/actions-scratch/${{ github.run_id }}:/_work
       env:
@@ -102,7 +102,7 @@ jobs:
     needs: build-libtcpy
     if: success() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     container:
-      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.1.1-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
       volumes:
         - /data/actions-scratch/${{ github.run_id }}:/_work
       env:
@@ -138,7 +138,7 @@ jobs:
     needs: [build-libtcpy, maybe-publish-release]
     if: ${{ always() }}
     container:
-      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.1.1-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
       volumes:
         - /data/actions-scratch/${{ github.run_id }}:/_work
     steps:
