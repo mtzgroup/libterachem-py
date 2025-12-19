@@ -14,7 +14,11 @@ from terachem_util.ci import (
 from terachem_util.basis import populate_basis_shells
 from terachem_util.classical import nn_repulsion
 from terachem_util.system import System
-from terachem_util.linalg import invsqrtm_spd, diagonalize_fock, build_density
+from terachem_util.linalg import (
+    canonical_orthogonalize,
+    diagonalize_fock,
+    build_density,
+)
 
 import numpy as np
 
@@ -84,7 +88,7 @@ with use(gpubox([0]), intbox):
 
     s = np.empty((bi.nao_cart, bi.nao_cart))
     intbox.overlap(s)
-    x = invsqrtm_spd(s)
+    x = canonical_orthogonalize(s)
     den = load_c0_to_density("c0-naphthalene-rhf_631gss")
 
     fock = np.copy(hcore)

@@ -7,7 +7,7 @@ from terachem_util import use, gpubox
 from terachem_util.basis import populate_basis_shells
 from terachem_util.classical import nn_repulsion
 from terachem_util.system import System
-from terachem_util.linalg import invsqrtm_spd
+from terachem_util.linalg import canonical_orthogonalize
 
 import numpy as np
 
@@ -33,7 +33,7 @@ e_nuc = nn_repulsion(mol.geometry, mol.charges)
 
 
 def fock2density(fock, x):
-    fockp = x @ fock @ x
+    fockp = x.T @ fock @ x
     _, cp = np.linalg.eigh(fockp)
     c = x @ cp
     c_occ = c[:, :nocc]
@@ -58,7 +58,7 @@ with use(gpubox([0]), intbox):
 
     s = np.empty((bi.nao_cart, bi.nao_cart))
     intbox.overlap(s)
-    x = invsqrtm_spd(s)
+    x = canonical_orthogonalize(s)
     den = fock2density(hcore, x)  # H core guess
 
     energy, energy_prev = 0.0, 0.0
