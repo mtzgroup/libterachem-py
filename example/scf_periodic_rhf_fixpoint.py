@@ -6,7 +6,7 @@ from terachem import periodicbox
 from terachem_util import use, gpubox
 from terachem_util.basis import populate_basis_shells
 from terachem_util.periodic import setup_periodic_parameters
-from terachem_util.system import System
+from terachem_util.system import PeriodicSystem
 from terachem_util.linalg import canonical_orthogonalize
 
 import numpy as np
@@ -16,11 +16,11 @@ import logging
 logging.basicConfig(level=logging.INFO)
 
 
-mol = System.from_str("""
+mol = PeriodicSystem.from_str("""
+ 3D 100.0 100.0 100.0 90.0 90.0 90.0
  H  0.0  0.0    0.0
  H  0.0  0.0  100.735
 """)
-cell = [100.0, 100.0, 100.0, 90.0, 90.0, 90.0]
 basis = "cc-pvdz"
 pq_thre = 1e-15
 threspdp = 0.0  # double precision
@@ -48,7 +48,7 @@ def evaluate(hcore, fock, den, s, x):
 
 with use(gpubox([0]), periodicbox):
     bi = populate_basis_shells(periodicbox, basis, mol.atm_names)
-    periodic_params = setup_periodic_parameters(cell, bi.shells_by_angmom)
+    periodic_params = setup_periodic_parameters(mol.cell, bi.shells_by_angmom)
     periodicbox.update_coors(pq_thre, mol.geometry, periodic_params)
 
     xyzq = np.c_[mol.geometry, mol.charges]

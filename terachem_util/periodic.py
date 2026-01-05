@@ -5,7 +5,6 @@ from terachem.types.periodicbox import (
     PeriodicParameter,
     PerioidicThreshold,
 )
-from .units import Bohr
 from .typing import NDArrayf64
 
 import numpy as np
@@ -54,12 +53,12 @@ def setup_periodic_lattice(cell: list[float]) -> LatticeInfo:
         reciprocal_space=np.empty(9),
     )
     li = LatticeInfo(
-        a=cell[0] / Bohr,
-        b=cell[1] / Bohr,
-        c=cell[2] / Bohr,
-        alpha=cell[3] / 180.0 * np.pi,
-        beta=cell[4] / 180.0 * np.pi,
-        gamma=cell[5] / 180.0 * np.pi,
+        a=cell[0],
+        b=cell[1],
+        c=cell[2],
+        alpha=cell[3],
+        beta=cell[4],
+        gamma=cell[5],
         unit_cell=lv,
         V_real=np.nan,
         K_min_norm=np.nan,
