@@ -4,6 +4,7 @@ Direct CI, adapted from tests/tests/CIBox/naphthalene_FP64
 
 from terachem import intbox, cibox
 from terachem_util import use, gpubox
+from terachem_util.integral import IntWrapper
 from terachem_util.ci import (
     cibox as _cibox,
     ActiveSpaceInfo,
@@ -11,14 +12,8 @@ from terachem_util.ci import (
     declare_davidson_options,
     build_integrals,
 )
-from terachem_util.basis import populate_basis_shells
-from terachem_util.classical import nn_repulsion
 from terachem_util.system import System
-from terachem_util.linalg import (
-    canonical_orthogonalize,
-    diagonalize_fock,
-    build_density,
-)
+from terachem_util.linalg import diagonalize_fock, build_density
 
 import numpy as np
 
@@ -50,7 +45,6 @@ mol = System.from_str("""
 """)
 
 basis = "6-31gss"
-pq_thre = 1e-15
 thresp, thredp = 0.0, 0.0  # double precision
 active_space = ActiveSpaceInfo(
     num_active_orbitals=10,
@@ -68,7 +62,6 @@ with declare_davidson_options(cibox_opt) as dav_opt:
 
 
 nocc = mol.n_electrons // 2
-e_nuc = nn_repulsion(mol.geometry, mol.charges)
 
 
 def load_c0_to_density(c0_file):
@@ -78,22 +71,18 @@ def load_c0_to_density(c0_file):
 
 
 with use(gpubox([0]), intbox):
-    bi = populate_basis_shells(intbox, basis, mol.atm_names)
-    intbox.update_coors(pq_thre, mol.geometry)
+    intw = IntWrapper(intbox, thresp=thresp, thredp=thredp)
+    intw.setup(basis, mol)
 
-    hcore = np.zeros((bi.nao_cart, bi.nao_cart))
-    intbox.one_e_k_core(hcore)
-    xyzq = np.c_[mol.geometry, mol.charges]
-    intbox.one_e_v_core(1.0, 0.0, 0.0, pq_thre, len(xyzq), xyzq, hcore)
+    hcore = intw.build_hcore()
+    e_nuc = intw.nn_repulsion()
 
-    s = np.empty((bi.nao_cart, bi.nao_cart))
-    intbox.overlap(s)
-    x = canonical_orthogonalize(s)
+    _, x = intw.compute_overlap()
     den = load_c0_to_density("c0-naphthalene-rhf_631gss")
 
     fock = np.copy(hcore)
-    intbox.j_fock_gen(thresp, thredp, 1.0, 0.0, 0.0, den, fock)
-    intbox.k_fock_sym(thresp, thredp, -0.5, 0.0, 0.0, den, fock)
+    intw.j_fock(den, fock, 1.0)
+    intw.k_fock(den, fock, -0.5)
 
     evals, c_mo = diagonalize_fock(fock, x)
     h_frz, e_core, v_tuvw = build_integrals(
