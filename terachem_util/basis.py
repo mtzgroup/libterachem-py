@@ -1,6 +1,7 @@
 from pathlib import Path
 from os import environ
 from itertools import islice, chain
+from functools import cache
 from typing import Self, Protocol, Callable
 
 from attrs import define
@@ -34,6 +35,12 @@ def parse_basis_file(fh):
     return all_basis
 
 
+@cache
+def load_basis(basis_name: str):
+    with open(BASIS_PATH / basis_name, "r") as fh:
+        return parse_basis_file(fh)
+
+
 def normalize_shell(angl, alpha, coeff):
     c1 = coeff * np.power(2 * alpha / np.pi, 0.75) * 2**angl * np.power(alpha, angl / 2)
     # fmt: off
@@ -62,7 +69,25 @@ class BasisInfo:
     to_angmom_cart: NDArrayInt
     to_atom_cart: NDArrayInt
     ranges_atom_cart: list[list[NDArrayInt]]
+    """Ranges of AO indices, grouped by atom, then by shell.
+
+    e.g.
+    [
+        [range_atom0_s0, range_atom0_s1, range_atom0_p0, ...],
+        [range_atom1_s0, range_atom1_s1, range_atom1_p0, ...],
+        ...,
+    ]
+    """
     shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]]
+    """Shells from all atoms, grouped by angular momentum.
+
+    e.g.
+    [
+        [(0, a_atom0_s0, c_atom0_s0), (0, a_atom0_s1, c_atom0_s1), (1, a_atom1_s0, c_atom1_s0), ...],
+        [(0, a_atom0_p0, c_atom0_p0), (1, a_atom1_p0, c_atom1_p0), ...],
+        ...,
+    ]
+    """
 
     def spherical_to_cartesian_order2(
         self, intbox: BasisConverter, p: NDArrayf64
@@ -98,8 +123,7 @@ class BasisInfo:
 
     @classmethod
     def from_basis_file(cls, basis_name: str, atm_names: list[str]) -> Self:
-        with open(BASIS_PATH / basis_name, "r") as fh:
-            basis = parse_basis_file(fh)
+        basis = load_basis(basis_name)
 
         # Group shells by angular momentum
         shells_by_angmom = [[] for _ in range(MAX_ANGMOM + 1)]
