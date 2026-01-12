@@ -5,6 +5,7 @@ Direct CI, adapted from tests/tests/CIBox/naphthalene_FP64
 from terachem import intbox, cibox
 from terachem_util import use, gpubox
 from terachem_util.integral import IntWrapper
+from tc.scf.hf import RHFBuilder
 from terachem_util.ci import (
     cibox as _cibox,
     ActiveSpaceInfo,
@@ -80,9 +81,7 @@ with use(gpubox([0]), intbox):
     _, x = intw.compute_overlap()
     den = load_c0_to_density("c0-naphthalene-rhf_631gss")
 
-    fock = np.copy(hcore)
-    intw.j_fock(den, fock, 1.0)
-    intw.k_fock(den, fock, -0.5)
+    fock, _ = RHFBuilder().build_fock(intw, den, hcore, return_energy=False)
 
     evals, c_mo = diagonalize_fock(fock, x)
     h_frz, e_core, v_tuvw = build_integrals(

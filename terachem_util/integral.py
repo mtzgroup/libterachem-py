@@ -2,10 +2,14 @@ from .basis import ShellInitializer, populate_basis_shells, BasisInfo
 from .system import System, PeriodicSystem
 from .linalg import canonical_orthogonalize
 from .classical import nn_repulsion
+from .context import use
 from .typing import NDArrayf64
 
 from attrs import define, field
 import numpy as np
+
+from contextlib import contextmanager
+from typing import Iterator
 
 
 @define
@@ -144,3 +148,15 @@ class IntWrapper:
             (intbox.k_fock_sym if symmetric_density else intbox.k_fock_gen)(
                 self.thresp, self.thredp, fr, lr, omega, density, fock
             )
+
+
+@contextmanager
+def use_integral_for(system: System, basis: str) -> Iterator[IntWrapper]:
+    if isinstance(system, PeriodicSystem):
+        from terachem import periodicbox as intbox
+    else:
+        from terachem import intbox
+    with use(intbox):
+        intw = IntWrapper(intbox)
+        intw.setup(basis, system)
+        yield intw

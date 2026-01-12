@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["terachem", "terachem_util"]
+packages = ["terachem", "terachem_util", "tc"]
 artifacts = [
   "*.pyi",
 ]
