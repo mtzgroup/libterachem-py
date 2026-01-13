@@ -40,3 +40,13 @@ class FancyDict(UserDict[str, int]):
 
 
 atomic_numbers = FancyDict({symbol: z for z, symbol in enumerate(chemical_symbols)})
+
+# fmt: off
+# Reference ground state spin (2S) from NIST, up to Z=86.
+ground_state_spin = [
+    0, 1, 0, 1, 0, 1, 2, 3, 2, 1, 0, 1, 0, 1, 2, 3, 2, 1, 0, 1, 0, 1,
+    2, 3, 6, 5, 4, 3, 2, 1, 0, 1, 2, 3, 2, 1, 0, 1, 0, 1, 2, 5, 6, 5,
+    4, 3, 0, 1, 0, 1, 2, 3, 2, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 1, 2, 5, 6, 5, 4, 3, 0, 1, 0, 1, 2, 3, 2, 1, 0
+]
+# fmt: on

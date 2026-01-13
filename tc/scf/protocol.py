@@ -1,7 +1,8 @@
 from terachem_util.integral import IntWrapper
+from terachem_util.system import System
 from terachem_util.typing import NDArrayf64, FockLike
 
-from typing import Protocol, ClassVar
+from typing import Protocol, ClassVar, Callable, Any
 
 
 class FockBuilder[FockT: FockLike](Protocol):
@@ -45,3 +46,8 @@ class SCFMethod[FockT: FockLike, DIISFockT: FockLike](
 ):
     restricted: ClassVar[bool]
     closed_shell: ClassVar[bool]
+
+
+type GuessFn[FockT: FockLike] = Callable[
+    [System, str, SCFMethod[FockT, Any]], FockT | None
+]

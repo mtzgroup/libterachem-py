@@ -2,7 +2,6 @@ from tc.scf.scf import SCF
 from tc.scf.hf import rhf, uhf, rohf
 from tc.scf.diis import DIIS
 from tc.scf.protocol import SCFMethod
-from terachem_util import use, gpubox
 from terachem_util.system import System
 
 from typing import Callable
@@ -76,13 +75,6 @@ DIIS_HF_CASES = dict(
         -38.9199963846,
     ),
 )
-
-
-@pytest.fixture(scope="session", autouse=True)
-def gpu_context():
-    """Initializes GPU context for all tests in the session."""
-    with use(gpubox([0])):
-        yield
 
 
 @pytest.mark.parametrize(

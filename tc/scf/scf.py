@@ -1,13 +1,11 @@
-from .protocol import SCFMethod
+from .protocol import SCFMethod, GuessFn
 from .diis import DIIS
-from ..guess.hcore import hcore_guess
-from ..guess.protocol import GuessFn
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper, use_integral_for
 from terachem_util.basis import BasisInfo
 from terachem_util.typing import NDArrayf64, FockLike
 
-from attrs import define, evolve
+from attrs import define, evolve, Factory
 
 import logging
 from typing import cast, Any
@@ -32,8 +30,8 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
     mol: System
     basis: str
     method: SCFMethod[FockT, DIISFockT]
-    diis: DIIS[DIISFockT]
-    guess_fn: GuessFn[FockT] = hcore_guess
+    diis: DIIS[DIISFockT] = Factory(DIIS)
+    guess_fn: GuessFn[FockT] | None = None
     conv_thre: float = 1.0e-6
     max_iter: int = 100
 
@@ -65,7 +63,8 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
         ), drms
 
     def run(self) -> SCFResult[FockT]:
-        guess = self.guess_fn(self.mol, self.basis, self.method)
+        guess_fn = self.guess_fn or default_guess
+        guess = guess_fn(self.mol, self.basis, self.method)
         with use_integral_for(self.mol, self.basis) as intw:
             return self._run(intw, guess)
 
@@ -95,6 +94,16 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
             logger.warning(f"SCF did not converge after {self.max_iter} cycles")
 
         return r
+
+
+def default_guess[FockT: FockLike](
+    mol: System, basis: str, method: SCFMethod[FockT, Any]
+) -> FockT | None:
+    from ..guess import hcore_guess, sad_guess
+
+    if len(mol.atm_names) == 1:
+        return hcore_guess(mol, basis, method)
+    return sad_guess(mol, basis, method)
 
 
 def _hcore_guess[FockT: FockLike](
