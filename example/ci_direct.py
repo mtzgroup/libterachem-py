@@ -71,10 +71,8 @@ def load_c0_to_density(c0_file):
     return build_density(c0, nocc)
 
 
-with use(gpubox([0]), intbox):
-    intw = IntWrapper(intbox, thresp=thresp, thredp=thredp)
-    intw.setup(basis, mol)
-
+intw = IntWrapper(thresp=thresp, thredp=thredp)
+with use(gpubox([0])), intw.use_for(mol, basis):
     hcore = intw.build_hcore()
     e_nuc = intw.nn_repulsion()
 

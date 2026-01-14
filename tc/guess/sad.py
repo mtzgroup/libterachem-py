@@ -7,6 +7,7 @@ from ..scf.protocol import SCFMethod
 from terachem_util.system import System
 from terachem_util.basis import BasisInfo
 from terachem_util.data import ground_state_spin, atomic_numbers
+from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, FockLike
 
 import numpy as np
@@ -63,19 +64,20 @@ def atomic_uhf_density(
         net_charge=charge,
         multiplicity=spin,
     )
+    intw = IntWrapper(thresp=0.0, thredp=0.0)
     scf = SCF(
         atom_mol,
         basis=basis,
         method=uhf(atom_mol),
         diis=DIIS(),
         guess_fn=hcore_guess,
+        intw=intw,
     )
     with suppress_scf_logger():
         r = scf.run()
     da, db = r.den
-    assert r.bi is not None
-    da = spherical_average_sad_cart(da, r.bi)
-    db = spherical_average_sad_cart(db, r.bi)
+    da = spherical_average_sad_cart(da, intw.bi)
+    db = spherical_average_sad_cart(db, intw.bi)
     return (da, db)
 
 

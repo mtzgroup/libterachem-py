@@ -2,30 +2,44 @@ from .basis import ShellInitializer, populate_basis_shells, BasisInfo
 from .system import System, PeriodicSystem
 from .linalg import canonical_orthogonalize
 from .classical import nn_repulsion
-from .context import use
+from .context import use, TCBox
 from .typing import NDArrayf64
 
 from attrs import define, field
 import numpy as np
 
 from contextlib import contextmanager
-from typing import Iterator
+from typing import Iterator, Self
 
 
 @define
 class IntWrapper:
     """Unified interface for integral boxes."""
 
-    box: ShellInitializer
     pq_thre: float = 1e-15
     thresp: float = 0.0
     thredp: float = 0.0
     omega: float | None = None
+
+    box: ShellInitializer = field(init=False)
     periodic: bool = field(init=False)
     system: System = field(init=False)
     bi: BasisInfo = field(init=False)
 
-    def setup(self, basis: str, system: System) -> BasisInfo:
+    @contextmanager
+    def use_for(self, system: System, basis: str) -> Iterator[Self]:
+        if isinstance(system, PeriodicSystem):
+            from terachem import periodicbox as intbox
+        else:
+            from terachem import intbox
+        boxes: list[TCBox] = [intbox]
+
+        with use(*boxes):
+            self.box = intbox
+            self._setup(basis, system)
+            yield self
+
+    def _setup(self, basis: str, system: System) -> BasisInfo:
         self.system = system
         self.bi = populate_basis_shells(self.box, basis, system.atm_names)
         if isinstance(system, PeriodicSystem):
@@ -47,8 +61,10 @@ class IntWrapper:
         return self.bi
 
     def _setup_guard(self):
-        if not hasattr(self, "system"):
-            raise ValueError("You must call setup() before using the integral box")
+        if not hasattr(self, "box"):
+            raise ValueError(
+                "You must be in the IntWrapper().use_for() context to use this method"
+            )
 
     def nn_repulsion(
         self,
@@ -91,7 +107,7 @@ class IntWrapper:
 
     def compute_overlap(self) -> tuple[NDArrayf64, NDArrayf64]:
         self._setup_guard()
-        s = np.empty((self.bi.nao_cart, self.bi.nao_cart))
+        s = np.zeros((self.bi.nao_cart, self.bi.nao_cart))
         if self.periodic:
             from terachem import periodicbox
 
@@ -148,15 +164,3 @@ class IntWrapper:
             (intbox.k_fock_sym if symmetric_density else intbox.k_fock_gen)(
                 self.thresp, self.thredp, fr, lr, omega, density, fock
             )
-
-
-@contextmanager
-def use_integral_for(system: System, basis: str) -> Iterator[IntWrapper]:
-    if isinstance(system, PeriodicSystem):
-        from terachem import periodicbox as intbox
-    else:
-        from terachem import intbox
-    with use(intbox):
-        intw = IntWrapper(intbox)
-        intw.setup(basis, system)
-        yield intw

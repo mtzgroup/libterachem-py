@@ -1,8 +1,7 @@
 from .protocol import SCFMethod, GuessFn
 from .diis import DIIS
 from terachem_util.system import System
-from terachem_util.integral import IntWrapper, use_integral_for
-from terachem_util.basis import BasisInfo
+from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, FockLike
 
 from attrs import define, evolve, Factory
@@ -20,7 +19,6 @@ class SCFResult[FT: FockLike]:
     mo_energy: FT
     mo_coeff: FT
     converged: bool = False
-    bi: BasisInfo | None = None
 
 
 @define
@@ -32,6 +30,7 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
     method: SCFMethod[FockT, DIISFockT]
     diis: DIIS[DIISFockT] = Factory(DIIS)
     guess_fn: GuessFn[FockT] | None = None
+    intw: IntWrapper = Factory(IntWrapper)
     conv_thre: float = 1.0e-6
     max_iter: int = 100
 
@@ -40,7 +39,6 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
 
     def _scf_cycle(
         self,
-        intw: IntWrapper,
         den: FockT,
         hcore: NDArrayf64,
         s: NDArrayf64,
@@ -49,7 +47,7 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
         cycle: int,
     ) -> tuple[SCFResult[FockT], float]:
         """Perform one SCF cycle."""
-        fock, energy = self.method.build_fock(intw, den, hcore, return_energy=True)
+        fock, energy = self.method.build_fock(self.intw, den, hcore, return_energy=True)
         energy += e_nuc
 
         fock, error = self.method.prepare_diis(fock, den, s, x, cycle)
@@ -65,13 +63,13 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
     def run(self) -> SCFResult[FockT]:
         guess_fn = self.guess_fn or default_guess
         guess = guess_fn(self.mol, self.basis, self.method)
-        with use_integral_for(self.mol, self.basis) as intw:
-            return self._run(intw, guess)
+        with self.intw.use_for(self.mol, self.basis):
+            return self._run(guess)
 
-    def _run(self, intw: IntWrapper, guess: FockT | None = None) -> SCFResult[FockT]:
-        e_nuc = intw.nn_repulsion()
-        hcore = intw.build_hcore()
-        s, x = intw.compute_overlap()
+    def _run(self, guess: FockT | None = None) -> SCFResult[FockT]:
+        e_nuc = self.intw.nn_repulsion()
+        hcore = self.intw.build_hcore()
+        s, x = self.intw.compute_overlap()
 
         den = guess
         if den is None:
@@ -81,12 +79,12 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
         r = cast(SCFResult[FockT], None)
         logger.info(" Iter   DIIS error         dE                Energy")
         for cycle in range(1, self.max_iter + 1):
-            r, drms = self._scf_cycle(intw, den, hcore, s, x, e_nuc, cycle)
+            r, drms = self._scf_cycle(den, hcore, s, x, e_nuc, cycle)
             logger.info(
                 f"  {cycle:2d}  {drms:13.10f}  {r.energy - energy_prev:16.10f}  {r.energy:16.10f}"
             )
             if drms < self.conv_thre:
-                r = evolve(r, converged=True, bi=intw.bi)
+                r = evolve(r, converged=True)
                 break
             energy_prev = r.energy
             den = r.den

@@ -1,6 +1,6 @@
 from tc.guess import sad_guess
-from tc.scf.scf import SCF
 from tc.scf.hf import rhf, uhf
+from terachem_util.integral import IntWrapper
 from terachem_util.system import System
 
 import pytest
@@ -24,7 +24,7 @@ GUESS_CASES = dict(
         GEOM_H2O,
         (0, 1),
         rhf,
-        dict(basis="def2-svpd"),
+        "def2-svpd",
         -75.8291867876,
     ),
     sad_uhf_ch2=(
@@ -32,23 +32,26 @@ GUESS_CASES = dict(
         GEOM_CH2,
         (0, 3),
         uhf,
-        dict(basis="def2-svpd"),
+        "def2-svpd",
         -38.6941061101,
     ),
 )
 
 
 @pytest.mark.parametrize(
-    "guess_fn, system, charge_mult, method_factory, scf_opts, expected_energy",
+    "guess_fn, system, charge_mult, method_factory, basis, expected_energy",
     GUESS_CASES.values(),
     ids=GUESS_CASES.keys(),
 )
 def test_guess_energy(
-    guess_fn, system, charge_mult, method_factory, scf_opts, expected_energy
+    guess_fn, system, charge_mult, method_factory, basis, expected_energy
 ):
     charge, mult = charge_mult
     mol = System.from_str(system).with_(charge=charge, spinmult=mult)
     method = method_factory(mol)
-    scf = SCF(mol, method=method, guess_fn=guess_fn, max_iter=1, **scf_opts)
-    r = scf.run()
-    assert np.isclose(r.energy, expected_energy, atol=1e-8)
+    den = guess_fn(mol, basis, method)
+    with IntWrapper().use_for(mol, basis) as intw:
+        hcore = intw.build_hcore()
+        _, energy = method.build_fock(intw, den, hcore, return_energy=True)
+        energy += intw.nn_repulsion()
+    assert np.isclose(energy, expected_energy, atol=1e-8)
