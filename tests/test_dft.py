@@ -1,0 +1,70 @@
+from tc.scf.scf import SCF
+from tc.scf.dft import rks, uks, roks, functional
+from tc.scf.diis import DIIS
+from tc.guess import hcore_guess
+from terachem_util.system import System
+
+import pytest
+import numpy as np
+from scipy.linalg import LinAlgWarning
+
+import warnings
+
+GEOM_H2_10A = """
+H 0.0 0.0 0.0
+H 10.0 0.0 0.0
+"""
+GEOM_O2 = """
+O 0.0 0.0 0.0
+O 0.0 0.0 1.2
+"""
+
+DFT_CASES = dict(
+    wb97_kr=(
+        "Kr 0.0 0.0 0.0",
+        (0, 1),
+        (rks, "wb97"),
+        dict(basis="def2-svp", max_iter=15),
+        -2753.5957144297,
+    ),
+    camb3lyp_he=(
+        "He 0.0 0.0 0.0",
+        (0, 1),
+        (rks, "camb3lyp"),
+        dict(basis="cc-pvdz", max_iter=15),
+        -2.8929962509,
+    ),
+    ub3lyp_h2_10a=(
+        GEOM_H2_10A,
+        (0, 1),
+        (uks, "b3lyp"),
+        dict(basis="3-21g", max_iter=15, guess_fn=hcore_guess),
+        -0.9946342471,
+    ),
+    rob3lyp_o2=(
+        GEOM_O2,
+        (0, 3),
+        (roks, "b3lyp"),
+        dict(basis="6-31g", max_iter=10),
+        -150.2631895518,
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    "system, charge_mult, method_params, scf_opts, expected_energy",
+    DFT_CASES.values(),
+    ids=DFT_CASES.keys(),
+)
+def test_dft(system, charge_mult, method_params, scf_opts, expected_energy):
+    charge, mult = charge_mult
+    mol = System.from_str(system).with_(charge=charge, spinmult=mult)
+    method_factory, name = method_params
+    method = method_factory(mol, *functional(name))
+    scf = SCF(mol, diis=DIIS(), method=method, **scf_opts)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LinAlgWarning)
+        r = scf.run()
+    assert r.converged
+    assert np.isclose(r.energy, expected_energy, atol=1e-8)

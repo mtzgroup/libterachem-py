@@ -74,7 +74,7 @@ def _args_transform(args: list[Arg]) -> Generator[tuple[str, str, str], None, No
                 yield f"pycarray_t<int> {arg.name}", f"arri({arg.name})", lit
             case "char* const*":
                 yield (
-                    f"std::vector<const char*> {arg.name}",
+                    f"std::vector<std::string> {arg.name}",
                     f"list_str({arg.name})",
                     lit,
                 )

@@ -1,0 +1,167 @@
+from .hf import RHFConverter, UHFConverter, ROHFConverter
+from .protocol import SCFMethod, KParams, DFTLike
+from terachem_util.dft import setup_functionals, FunctionalSpec
+from terachem_util.system import System
+from terachem_util.integral import IntWrapper
+from terachem_util.typing import NDArrayf64, NDArrayf64pair, FockLike
+
+import numpy as np
+from attrs import define
+
+import logging
+from typing import ClassVar, Sequence, Protocol
+
+logger = logging.getLogger(__name__)
+
+
+class DFTMethod[FockT: FockLike, DIISFockT: FockLike](
+    SCFMethod[FockT, DIISFockT], DFTLike, Protocol
+):
+    pass
+
+
+@define(slots=False)
+class KSMixin:
+    functionals: Sequence[FunctionalSpec]
+
+    def _scfhook_prerun(self):
+        setup_functionals(*self.functionals)
+
+
+@define(slots=False)
+class RKSBuilder:
+    k_params: KParams
+
+    def build_fock(
+        self,
+        intw: IntWrapper,
+        den: NDArrayf64,
+        hcore: NDArrayf64,
+        return_energy: bool = True,
+    ) -> tuple[NDArrayf64, float]:
+        fock = np.copy(hcore)
+        intw.j_fock(den, fock, 1.0)
+        if self.k_params:
+            fr, lr, omega = self.k_params.fr, self.k_params.lr, self.k_params.omega
+            intw.k_fock(den, fock, -0.5 * fr, -0.5 * lr, omega)
+        energy = 0.0
+        if return_energy:
+            energy = float(np.einsum("pq,pq->", fock + hcore, den)) / 2
+        e_xc, nelec = intw.xc_fock(den * 0.5, fock)
+        if return_energy:
+            energy += e_xc
+        return fock, energy
+
+
+@define(slots=False)
+class RKS(RHFConverter, RKSBuilder, KSMixin):
+    restricted: ClassVar[bool] = True
+    closed_shell: ClassVar[bool] = True
+    with_xc: ClassVar[bool] = True
+
+
+def rks(
+    mol: System,
+    functionals: Sequence[FunctionalSpec],
+    k_params: KParams,
+) -> DFTMethod[NDArrayf64, NDArrayf64]:
+    if mol.n_electrons % 2 != 0:
+        raise ValueError("RKS requires an even number of electrons")
+    nocc = mol.n_electrons // 2
+    return RKS(functionals=functionals, k_params=k_params, nocc=nocc)
+
+
+@define(slots=False)
+class SpinKSFockBuilder:
+    """Builds spin-separated Fock matrices (shared by UKS and ROKS)."""
+
+    k_params: KParams
+
+    def build_fock(
+        self,
+        intw: IntWrapper,
+        den: NDArrayf64pair,
+        hcore: NDArrayf64,
+        return_energy: bool = True,
+    ) -> tuple[NDArrayf64pair, float]:
+        da, db = den
+        dtot = da + db
+        fa = np.copy(hcore)
+        intw.j_fock(dtot, fa, 1.0)
+        fb = np.copy(fa)
+        if self.k_params:
+            fr, lr, omega = self.k_params.fr, self.k_params.lr, self.k_params.omega
+            intw.k_fock(da, fa, -fr, -lr, omega)
+            intw.k_fock(db, fb, -fr, -lr, omega)
+        energy = 0.0
+        if return_energy:
+            ea = np.einsum("pq,pq->", fa + hcore, da)
+            eb = np.einsum("pq,pq->", fb + hcore, db)
+            energy = 0.5 * float(ea + eb)
+        e_xc, nelec = intw.uxc_fock(da, db, fa, fb)
+        if return_energy:
+            energy += e_xc
+        return (fa, fb), energy
+
+
+@define(slots=False)
+class UKS(UHFConverter, SpinKSFockBuilder, KSMixin):
+    restricted: ClassVar[bool] = False
+    closed_shell: ClassVar[bool] = False
+    with_xc: ClassVar[bool] = True
+
+
+def uks(
+    mol: System,
+    functionals: Sequence[FunctionalSpec],
+    k_params: KParams,
+) -> DFTMethod[NDArrayf64pair, NDArrayf64pair]:
+    return UKS(
+        functionals=functionals,
+        k_params=k_params,
+        nocc=(mol.n_alpha_electrons, mol.n_beta_electrons),
+        mix_angle=45.0 if mol.multiplicity == 1 else 0.0,
+    )
+
+
+@define(slots=False)
+class ROKS(ROHFConverter, SpinKSFockBuilder, KSMixin):
+    restricted: ClassVar[bool] = True
+    closed_shell: ClassVar[bool] = False
+    with_xc: ClassVar[bool] = True
+
+
+def roks(
+    mol: System,
+    functionals: Sequence[FunctionalSpec],
+    k_params: KParams,
+) -> DFTMethod[NDArrayf64pair, NDArrayf64]:
+    na, nb = mol.n_alpha_electrons, mol.n_beta_electrons
+    nocc = (nb, na - nb)
+    return ROKS(
+        functionals=functionals,
+        k_params=k_params,
+        nocc=nocc,
+    )
+
+
+def functional(name: str) -> tuple[Sequence[FunctionalSpec], KParams]:
+    k = KParams()
+    # fmt: off
+    match name:
+        case "blyp":
+            fxnls = [("slaterx", 1.0), ("beckex", 1.0), ("lypc", 1.0)]
+        case "b3lyp":
+            fxnls = [("slaterx", 0.8), ("beckex", 0.72), ("lypc", 0.81), ("vwn1lc", 0.19)]
+            k.fr = 0.2
+        case "camb3lyp":
+            mu = 0.33
+            fxnls = [("slaterx", 0.35), ("beckex", 0.35), ("beckemux", 0.46, mu), ("lypc", 0.81), ("vwn5lc", 0.19)]
+            k.fr, k.lr, k.omega = 0.19, 0.46, mu
+        case "wb97":
+            fxnls = [("wb97", 1.0)]
+            k.lr, k.omega = 1.0, 0.4
+        case _:
+            raise ValueError(f"Unknown functional: {name}")
+    # fmt: on
+    return fxnls, k

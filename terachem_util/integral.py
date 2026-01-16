@@ -20,6 +20,7 @@ class IntWrapper:
     thresp: float = 0.0
     thredp: float = 0.0
     omega: float | None = None
+    grid_type: int = 1
 
     box: ShellInitializer = field(init=False)
     periodic: bool = field(init=False)
@@ -27,19 +28,23 @@ class IntWrapper:
     bi: BasisInfo = field(init=False)
 
     @contextmanager
-    def use_for(self, system: System, basis: str) -> Iterator[Self]:
+    def use_for(self, system: System, basis: str, dft: bool = False) -> Iterator[Self]:
         if isinstance(system, PeriodicSystem):
             from terachem import periodicbox as intbox
         else:
             from terachem import intbox
         boxes: list[TCBox] = [intbox]
+        if dft:
+            from terachem import gridbox, dftbox
+
+            boxes.extend([gridbox, dftbox])
 
         with use(*boxes):
             self.box = intbox
-            self._setup(basis, system)
+            self._setup(basis, system, dft)
             yield self
 
-    def _setup(self, basis: str, system: System) -> BasisInfo:
+    def _setup(self, basis: str, system: System, dft: bool = False) -> BasisInfo:
         self.system = system
         self.bi = populate_basis_shells(self.box, basis, system.atm_names)
         if isinstance(system, PeriodicSystem):
@@ -58,6 +63,10 @@ class IntWrapper:
             assert self.box is intbox
             self.periodic = False
             intbox.update_coors(self.pq_thre, system.geometry)
+        if dft:
+            from .dft import setup_grid
+
+            setup_grid(system, self.bi.shells_by_angmom, self.grid_type)
         return self.bi
 
     def _setup_guard(self):
@@ -164,3 +173,27 @@ class IntWrapper:
             (intbox.k_fock_sym if symmetric_density else intbox.k_fock_gen)(
                 self.thresp, self.thredp, fr, lr, omega, density, fock
             )
+
+    def xc_fock(self, density: NDArrayf64, fock: NDArrayf64) -> tuple[float, float]:
+        self._setup_guard()
+        from terachem import dftbox
+
+        return dftbox.xc_fock_ground_state(
+            self.thresp, self.thredp, density, fock, self.periodic
+        )
+
+    def uxc_fock(
+        self,
+        density_a: NDArrayf64,
+        density_b: NDArrayf64,
+        fock_a: NDArrayf64,
+        fock_b: NDArrayf64,
+    ) -> tuple[float, float]:
+        self._setup_guard()
+        from terachem import dftbox
+
+        da, db = density_a, density_b
+        fa, fb = fock_a, fock_b
+        return dftbox.uxc_fock_ground_state(
+            self.thresp, self.thredp, da, db, fa, fb, self.periodic
+        )

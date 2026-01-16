@@ -75,19 +75,18 @@ using arri = arr<int>;
 
 
 class list_str {
-    std::vector<const char*> a;
+    std::vector<std::string> strs;
+    std::vector<const char*> ptrs;
 public:
-    list_str(std::vector<const char*>& a) : a(a) {}
-
-    operator char const* const*() {
-        return a.data();
+    list_str(const std::vector<std::string>& strs) : strs(strs) {
+        for (const auto& s : this->strs) {
+            ptrs.push_back(s.c_str());
+        }
     }
 
+    operator char const* const*() { return ptrs.data(); }
     operator char**() {
-        char** r = (char**)malloc(sizeof(char*) * a.size());
-        for (int i = 0; i < a.size(); i++) {
-            r[i] = (char*)a[i];
-        }
-        return r;
+        // Note: caller must not modify the strings
+        return const_cast<char**>(ptrs.data());
     }
 };

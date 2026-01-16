@@ -63,8 +63,8 @@ void bind_cibox_types(py::module &m) {
         .def("set_defaults", &DavidsonOptions::SetDefaults)
         .def("read_start_file", [](
             DavidsonOptions &self,
-            std::vector<const char*> val,
-            std::vector<const char*> name,
+            std::vector<std::string> val,
+            std::vector<std::string> name,
             int valid_rows,
             pycarray_t<int> key_used,
             const char* prefix
@@ -135,8 +135,8 @@ void bind_cibox_types(py::module &m) {
         .def("set_defaults", &CiBox::CiBoxOptions::SetDefaults)
         .def("read_start_file", [](
             CiBox::CiBoxOptions &self,
-            std::vector<const char*> val,
-            std::vector<const char*> name,
+            std::vector<std::string> val,
+            std::vector<std::string> name,
             int valid_rows,
             pycarray_t<int> key_used,
             const char* prefix

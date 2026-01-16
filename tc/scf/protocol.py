@@ -2,7 +2,10 @@ from terachem_util.integral import IntWrapper
 from terachem_util.system import System
 from terachem_util.typing import NDArrayf64, FockLike
 
-from typing import Protocol, ClassVar, Callable, Any
+from attrs import define
+
+from typing import Protocol, runtime_checkable
+from typing import ClassVar, Callable, Sequence, TypeGuard, Any
 
 
 class FockBuilder[FockT: FockLike](Protocol):
@@ -48,6 +51,31 @@ class SCFMethod[FockT: FockLike, DIISFockT: FockLike](
     closed_shell: ClassVar[bool]
 
 
+@define
+class KParams:
+    fr: float = 0.0
+    lr: float = 0.0
+    omega: float = 0.0
+
+    def __bool__(self):
+        return self.fr > 0.0 or self.lr > 0.0
+
+
+class DFTLike(Protocol):
+    functionals: Sequence[tuple[str, float] | tuple[str, float, float]]
+    k_params: KParams
+    with_xc: ClassVar[bool] = True
+
+
+def is_dft(method: SCFMethod[Any, Any]) -> TypeGuard[DFTLike]:
+    return hasattr(method, "with_xc")
+
+
 type GuessFn[FockT: FockLike] = Callable[
     [System, str, SCFMethod[FockT, Any]], FockT | None
 ]
+
+
+@runtime_checkable
+class WithSCFHookPreRun(Protocol):
+    def _scfhook_prerun(self) -> None: ...

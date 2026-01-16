@@ -1,4 +1,4 @@
-from .protocol import SCFMethod, GuessFn
+from .protocol import SCFMethod, is_dft, GuessFn, WithSCFHookPreRun
 from .diis import DIIS
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper
@@ -63,10 +63,13 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
     def run(self) -> SCFResult[FockT]:
         guess_fn = self.guess_fn or default_guess
         guess = guess_fn(self.mol, self.basis, self.method)
-        with self.intw.use_for(self.mol, self.basis):
+        with self.intw.use_for(self.mol, self.basis, dft=is_dft(self.method)):
             return self._run(guess)
 
     def _run(self, guess: FockT | None = None) -> SCFResult[FockT]:
+        if isinstance(self.method, WithSCFHookPreRun):
+            self.method._scfhook_prerun()
+
         e_nuc = self.intw.nn_repulsion()
         hcore = self.intw.build_hcore()
         s, x = self.intw.compute_overlap()
