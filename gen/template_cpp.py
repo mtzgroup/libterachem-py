@@ -66,26 +66,28 @@ def _args_transform(args: list[Arg]) -> Generator[tuple[str, str, str], None, No
     # yield arg for m.def signature, arg name for function call, arg literal for m.def annotation
     # For type conversion classes, see src/util.hpp
     for arg in args:
+        arg_type = arg.arg_type
+        call = arg.name
         lit = f'"{arg.name}"_a'
+        if arg.default is not None:
+            lit += f" = {arg.default}"
         match arg.arg_type.removeprefix("const "):
             case "double*" | "double**":
-                yield f"pycarray_t<double> {arg.name}", f"arrd({arg.name})", lit
+                arg_type, call = "pycarray_t<double>", f"arrd({arg.name})"
             case "int*":
-                yield f"pycarray_t<int> {arg.name}", f"arri({arg.name})", lit
+                arg_type, call = "pycarray_t<int>", f"arri({arg.name})"
             case "char* const*":
-                yield (
-                    f"std::vector<std::string> {arg.name}",
-                    f"list_str({arg.name})",
-                    lit,
-                )
+                arg_type, call = "std::vector<std::string>", f"list_str({arg.name})"
             case "PeriodicParameter":
-                yield f"PeriodicBox::PeriodicParameter {arg.name}", arg.name, lit
+                arg_type = "PeriodicBox::PeriodicParameter"
             case "ActiveSpaceInfo":
-                yield f"CiBox::ActiveSpaceInfo {arg.name}", arg.name, lit
+                arg_type = "CiBox::ActiveSpaceInfo"
             case "CIBoxOptions":
-                yield f"CiBox::CiBoxOptions {arg.name}", arg.name, lit
-            case _:
-                yield f"{arg.arg_type} {arg.name}", arg.name, lit
+                arg_type = "CiBox::CiBoxOptions"
+        signature = f"{arg_type} {arg.name}"
+        if arg.default is not None:
+            signature += f" = {arg.default}"
+        yield signature, call, lit
 
 
 def _make_fn(fn: Function, prefix: str, decl: str = "m.def", nspace: str = "") -> str:

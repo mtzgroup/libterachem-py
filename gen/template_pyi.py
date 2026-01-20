@@ -34,6 +34,13 @@ def _type_conv(t: str) -> str:
     return TYPE_CPP2PY[t.removeprefix("const ")]
 
 
+def _make_arg(a: Arg) -> str:
+    r = f"{a.name}: {_type_conv(a.arg_type)}"
+    if a.default is not None:
+        r += f" = {a.default}"
+    return r
+
+
 def _make_doc(docs: list[str], args: list[Arg]) -> str:
     ds = "\n\n    ".join("\n    ".join(d.split("\n")) for d in docs)
     if any(a.docs for a in args):
@@ -61,7 +68,7 @@ def _make_fn(fn: Function, prefix: str) -> str:
     return TEMP_FUNCTION.substitute(
         SNAKE_NAME=make_fn_name(fn, prefix),
         RETURN_TYPE=return_type,
-        ARGS=", ".join(a.name + ": " + _type_conv(a.arg_type) for a in args),
+        ARGS=", ".join(_make_arg(a) for a in args),
         DOCS=_make_doc(fn.docs, fn.args),
     )
 

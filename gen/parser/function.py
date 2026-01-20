@@ -9,6 +9,7 @@ class Arg:
     arg_type: str
     name: str
     docs: list[str] = Factory(list)
+    default: str | None = None
 
 
 @define
@@ -35,6 +36,7 @@ def parse_function(tokens: SupportsNext[Token]) -> Function:
     args = []
     current_arg = []
     current_docs = []
+    current_default = None
     while (t := n(tokens)) is not None:
         match t.kind.name:
             case "KEYWORD":
@@ -68,13 +70,19 @@ def parse_function(tokens: SupportsNext[Token]) -> Function:
             case "PUNCTUATION" if t.spelling == "=":
                 # int symmetry = 1,
                 #              ^
-                t = n(tokens)  # TODO: handle default value
+                t = n(tokens)
+                assert t and t.kind.name in ["LITERAL", "KEYWORD"]
+                current_default = t.spelling
             case "PUNCTUATION" if t.spelling in [",", ")"]:
                 if current_arg:
                     arg_name = current_arg.pop()
-                    args.append(
-                        Arg(join_type(current_arg), arg_name, clean_docs(current_docs))
+                    arg = Arg(
+                        join_type(current_arg),
+                        arg_name,
+                        clean_docs(current_docs),
+                        current_default,
                     )
+                    args.append(arg)
                     current_arg, current_docs = [], []
                 if t.spelling == ")":
                     t = n(tokens)
