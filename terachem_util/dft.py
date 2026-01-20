@@ -42,7 +42,7 @@ def setup_grid(
     point_xyz = np.empty((n_points, 3))
     w_fixed = np.empty(n_points)
     cntr = np.empty(n_points, dtype=np.int32)
-    gridbox.get_molecular_grid_points(point_xyz, w_fixed, cntr)
+    gridbox.get_grid_points(point_xyz, w_fixed, cntr)
 
     if isinstance(mol, PeriodicSystem):
         from terachem import periodicbox

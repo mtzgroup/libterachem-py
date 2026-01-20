@@ -1,5 +1,6 @@
-from .protocol import SCFMethod, is_dft, GuessFn, WithSCFHookPreRun
+from .protocol import SCFMethod, is_dft, GuessFn, WithSCFHookPreRun, SCFResult
 from .diis import DIIS
+from .session import SCFSession
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, FockLike
@@ -7,18 +8,10 @@ from terachem_util.typing import NDArrayf64, FockLike
 from attrs import define, evolve, Factory
 
 import logging
-from typing import cast, Any
+from contextlib import contextmanager
+from typing import cast, Any, Iterator
 
 logger = logging.getLogger(__name__)
-
-
-@define(frozen=True)
-class SCFResult[FT: FockLike]:
-    energy: float
-    den: FT
-    mo_energy: FT
-    mo_coeff: FT
-    converged: bool = False
 
 
 @define
@@ -50,21 +43,26 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
         fock, energy = self.method.build_fock(self.intw, den, hcore, return_energy=True)
         energy += e_nuc
 
-        fock, error = self.method.prepare_diis(fock, den, s, x, cycle)
-        self.diis.add_iteration(fock, error)
+        fock_d, error = self.method.prepare_diis(fock, den, s, x, cycle)
+        self.diis.add_iteration(fock_d, error)
         drms = self.diis.get_latest_drms()
         fock_p = self.diis.extrapolate_fock()
 
         den_p, eps, mo_coeff = self.method.fock2density(fock_p, x, cycle)
         return SCFResult(
-            energy=energy, den=den_p, mo_energy=eps, mo_coeff=mo_coeff
+            energy=energy, fock=fock, den=den_p, mo_energy=eps, mo_coeff=mo_coeff
         ), drms
 
     def run(self) -> SCFResult[FockT]:
+        with self.session() as session:
+            return session.r
+
+    @contextmanager
+    def session(self) -> Iterator[SCFSession[FockT]]:
         guess_fn = self.guess_fn or default_guess
         guess = guess_fn(self.mol, self.basis, self.method)
         with self.intw.use_for(self.mol, self.basis, dft=is_dft(self.method)):
-            return self._run(guess)
+            yield SCFSession(self.mol, self.method, self.intw, lambda: self._run(guess))
 
     def _run(self, guess: FockT | None = None) -> SCFResult[FockT]:
         if isinstance(self.method, WithSCFHookPreRun):

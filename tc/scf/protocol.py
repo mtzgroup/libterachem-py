@@ -79,3 +79,13 @@ type GuessFn[FockT: FockLike] = Callable[
 @runtime_checkable
 class WithSCFHookPreRun(Protocol):
     def _scfhook_prerun(self) -> None: ...
+
+
+@define(frozen=True)
+class SCFResult[FT: FockLike]:
+    energy: float
+    fock: FT
+    den: FT
+    mo_energy: FT
+    mo_coeff: FT
+    converged: bool = False

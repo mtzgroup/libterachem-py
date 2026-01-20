@@ -1,7 +1,7 @@
 from .basis import ShellInitializer, populate_basis_shells, BasisInfo
 from .system import System, PeriodicSystem
 from .linalg import canonical_orthogonalize
-from .classical import nn_repulsion
+from .classical import nn_repulsion, nn_repulsion_grad
 from .context import use, TCBox
 from .typing import NDArrayf64
 
@@ -19,6 +19,8 @@ class IntWrapper:
     pq_thre: float = 1e-15
     thresp: float = 0.0
     thredp: float = 0.0
+    thre_oe: float = 1e-12
+    thre_jk_grad: float = 1e-11
     omega: float | None = None
     grid_type: int = 1
 
@@ -91,6 +93,23 @@ class IntWrapper:
         else:
             return nn_repulsion(system.geometry, system.charges)
 
+    def nn_repulsion_grad(
+        self,
+        grad: NDArrayf64,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+    ) -> None:
+        self._setup_guard()
+        fr, lr = scale_full_range, scale_long_range
+        system = self.system
+        if self.periodic:
+            from terachem import periodicbox
+
+            xyzq = np.c_[system.geometry, system.charges]
+            periodicbox.get_nuclear_repulsion_gradient(fr, lr, len(xyzq), xyzq, grad)
+        else:
+            nn_repulsion_grad(system.geometry, system.charges, grad)
+
     def build_hcore(
         self,
         scale_full_range: float = 1.0,
@@ -105,14 +124,42 @@ class IntWrapper:
             from terachem import periodicbox
 
             periodicbox.one_e_k_core(hcore)
-            periodicbox.one_e_v_core(fr, lr, self.pq_thre, len(xyzq), xyzq, hcore)
+            periodicbox.one_e_v_core(fr, lr, self.thre_oe, len(xyzq), xyzq, hcore)
         else:
             from terachem import intbox
 
             intbox.one_e_k_core(hcore)
             omega = self.omega if self.omega is not None and not omega else omega
-            intbox.one_e_v_core(fr, lr, omega, self.pq_thre, len(xyzq), xyzq, hcore)
+            intbox.one_e_v_core(fr, lr, omega, self.thre_oe, len(xyzq), xyzq, hcore)
         return hcore
+
+    def hcore_grad(
+        self,
+        density: NDArrayf64,
+        grad: NDArrayf64,
+        ptgrad: NDArrayf64,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+        omega: float = 0.0,  # for intbox only
+    ):
+        self._setup_guard()
+        fr, lr = scale_full_range, scale_long_range
+        xyzq = np.c_[self.system.geometry, self.system.charges]
+        if self.periodic:
+            from terachem import periodicbox
+
+            periodicbox.one_e_k_gradient(density, grad)
+            periodicbox.one_e_v_gradient(
+                fr, lr, self.thre_oe, len(xyzq), xyzq, density, grad, ptgrad
+            )
+        else:
+            from terachem import intbox
+
+            intbox.one_e_k_grad(density, grad)
+            omega = self.omega if self.omega is not None and not omega else omega
+            intbox.one_e_v_grad(
+                fr, lr, omega, self.thre_oe, len(xyzq), xyzq, density, grad, ptgrad
+            )
 
     def compute_overlap(self) -> tuple[NDArrayf64, NDArrayf64]:
         self._setup_guard()
@@ -127,6 +174,21 @@ class IntWrapper:
             intbox.overlap(s)
         x = canonical_orthogonalize(s)
         return s, x
+
+    def overlap_grad(
+        self,
+        w: NDArrayf64,
+        grad: NDArrayf64,
+    ) -> None:
+        self._setup_guard()
+        if self.periodic:
+            from terachem import periodicbox
+
+            periodicbox.overlap_gradient(w, grad, True)
+        else:
+            from terachem import intbox
+
+            intbox.overlap_grad(w, grad)
 
     def j_fock(
         self,
@@ -147,6 +209,42 @@ class IntWrapper:
 
             omega = self.omega if self.omega is not None and not omega else omega
             intbox.j_fock_gen(self.thresp, self.thredp, fr, lr, omega, density, fock)
+
+    def j_grad(
+        self,
+        density_left: NDArrayf64,
+        density_right: NDArrayf64,
+        grad: NDArrayf64,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+        omega: float = 0.0,  # for intbox only
+    ):
+        self._setup_guard()
+        fr, lr = scale_full_range, scale_long_range
+        # Presumably due to some hard-coded value in the pairsorter, IBoxJGrad needs to
+        # be called with full range factor of 1.0 (or exactly 0.0).
+        if fr >= 1e-6:
+            fr, lr = 1.0, lr / fr
+            _g = np.zeros_like(grad)
+        else:
+            fr = 0.0
+            _g = grad
+        thresp, thredp = self.thre_jk_grad, 0.01 * self.thredp
+        if self.periodic:
+            from terachem import periodicbox
+
+            periodicbox.j_gradient_gen(
+                thresp, thredp, fr, lr, density_left, density_right, _g
+            )
+        else:
+            from terachem import intbox
+
+            omega = self.omega if self.omega is not None and not omega else omega
+            intbox.j_grad_gen(
+                thresp, thredp, fr, lr, omega, density_left, density_right, _g
+            )
+        if fr != 0.0:
+            grad += _g * fr
 
     def k_fock(
         self,
@@ -174,6 +272,38 @@ class IntWrapper:
                 self.thresp, self.thredp, fr, lr, omega, density, fock
             )
 
+    def k_grad(
+        self,
+        density_left: NDArrayf64,
+        density_right: NDArrayf64,
+        grad: NDArrayf64,
+        symmetric: bool,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+        omega: float = 0.0,  # for intbox only
+    ):
+        self._setup_guard()
+        p1, p2 = density_left, density_right
+        fr, lr = scale_full_range, scale_long_range
+        thresp, thredp = self.thre_jk_grad, 0.1 * self.thredp
+        _g = np.zeros_like(grad)
+        if self.periodic:
+            from terachem import periodicbox
+
+            sym = symmetric and p1 is p2
+            periodicbox.k_gradient_gen(thresp, thredp, fr, lr, p1, p2, sym, _g)
+        else:
+            from terachem import intbox
+
+            omega = self.omega if self.omega is not None and not omega else omega
+            if p1 is p2:
+                _k_grad = intbox.k_grad_sym if symmetric else intbox.k_grad_gen
+                _k_grad(thresp, thredp, fr, lr, omega, p1, _g)
+            else:
+                intbox.k_grad_gen_gen(thresp, thredp, fr, lr, omega, p1, p2, _g)
+        # The IntBox KGrad routines already include a factor of -0.5
+        grad += _g * -2.0
+
     def xc_fock(self, density: NDArrayf64, fock: NDArrayf64) -> tuple[float, float]:
         self._setup_guard()
         from terachem import dftbox
@@ -196,4 +326,26 @@ class IntWrapper:
         fa, fb = fock_a, fock_b
         return dftbox.uxc_fock_ground_state(
             self.thresp, self.thredp, da, db, fa, fb, self.periodic
+        )
+
+    def xc_grad(self, density: NDArrayf64, grad: NDArrayf64) -> None:
+        self._setup_guard()
+        from terachem import dftbox
+
+        dftbox.xc_grad_ground_state(
+            self.thresp, self.thredp, density, grad, self.periodic
+        )
+
+    def uxc_grad(
+        self,
+        density_a: NDArrayf64,
+        density_b: NDArrayf64,
+        grad: NDArrayf64,
+    ) -> None:
+        self._setup_guard()
+        from terachem import dftbox
+
+        da, db = density_a, density_b
+        dftbox.uxc_grad_ground_state(
+            self.thresp, self.thredp, da, db, grad, self.periodic
         )

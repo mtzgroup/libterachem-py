@@ -161,6 +161,9 @@ def functional(name: str) -> tuple[Sequence[FunctionalSpec], KParams]:
         case "wb97":
             fxnls = [("wb97", 1.0)]
             k.lr, k.omega = 1.0, 0.4
+        case "wb97x":
+            fxnls = [("wb97x", 1.0)]
+            k.lr, k.fr, k.omega = 0.842294, 0.157706, 0.3
         case _:
             raise ValueError(f"Unknown functional: {name}")
     # fmt: on
