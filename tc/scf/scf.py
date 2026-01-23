@@ -1,6 +1,7 @@
 from .protocol import SCFMethod, is_dft, GuessFn, WithSCFHookPreRun, SCFResult
 from .diis import DIIS
 from .session import SCFSession
+from .util import Tabulator, timeblock
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, FockLike
@@ -65,8 +66,16 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
             yield SCFSession(self.mol, self.method, self.intw, lambda: self._run(guess))
 
     def _run(self, guess: FockT | None = None) -> SCFResult[FockT]:
+        tab = Tabulator()
+        tab.add_field(
+            iter=("Iter", "{:5d}"),
+            drms=("DIIS error", "{:13.10f}"),
+            de=("dE", "{:16.10f}"),
+            e=("Energy", "{:16.10f}"),
+            t=("Time", "{:5.2f}"),
+        )
         if isinstance(self.method, WithSCFHookPreRun):
-            self.method._scfhook_prerun()
+            self.method._scfhook_prerun(tab)
 
         e_nuc = self.intw.nn_repulsion()
         hcore = self.intw.build_hcore()
@@ -78,12 +87,12 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
         self.diis.reset()
         energy_prev = 0.0
         r = cast(SCFResult[FockT], None)
-        logger.info(" Iter   DIIS error         dE                Energy")
+        logger.info(tab.sprint_header())
         for cycle in range(1, self.max_iter + 1):
-            r, drms = self._scf_cycle(den, hcore, s, x, e_nuc, cycle)
-            logger.info(
-                f"  {cycle:2d}  {drms:13.10f}  {r.energy - energy_prev:16.10f}  {r.energy:16.10f}"
-            )
+            with timeblock(lambda t: tab.add_value(t=t)):
+                r, drms = self._scf_cycle(den, hcore, s, x, e_nuc, cycle)
+            tab.add_value(iter=cycle, drms=drms, de=r.energy - energy_prev, e=r.energy)
+            logger.info(tab.sprint())
             if drms < self.conv_thre:
                 r = evolve(r, converged=True)
                 break

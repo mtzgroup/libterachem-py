@@ -1,3 +1,4 @@
+from .util import Tabulator
 from terachem_util.integral import IntWrapper
 from terachem_util.system import System
 from terachem_util.typing import NDArrayf64, FockLike
@@ -78,7 +79,7 @@ type GuessFn[FockT: FockLike] = Callable[
 
 @runtime_checkable
 class WithSCFHookPreRun(Protocol):
-    def _scfhook_prerun(self) -> None: ...
+    def _scfhook_prerun(self, tab: Tabulator) -> None: ...
 
 
 @define(frozen=True)

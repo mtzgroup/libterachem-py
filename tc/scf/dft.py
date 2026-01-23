@@ -1,4 +1,5 @@
 from .hf import RHFConverter, UHFConverter, ROHFConverter
+from .util import Tabulator
 from .protocol import SCFMethod, KParams, DFTLike
 from terachem_util.dft import setup_functionals, FunctionalSpec
 from terachem_util.system import System
@@ -6,7 +7,7 @@ from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, NDArrayf64pair, FockLike
 
 import numpy as np
-from attrs import define
+from attrs import define, field
 
 import logging
 from typing import ClassVar, Sequence, Protocol
@@ -21,16 +22,15 @@ class DFTMethod[FockT: FockLike, DIISFockT: FockLike](
 
 
 @define(slots=False)
-class KSMixin:
-    functionals: Sequence[FunctionalSpec]
-
-    def _scfhook_prerun(self):
-        setup_functionals(*self.functionals)
-
-
-@define(slots=False)
 class RKSBuilder:
+    functionals: Sequence[FunctionalSpec]
     k_params: KParams
+    _tab: Tabulator = field(init=False)
+
+    def _scfhook_prerun(self, tab: Tabulator) -> None:
+        setup_functionals(*self.functionals)
+        tab.add_field(e_xc=("XC Energy", "{:16.10f}"), after="e")
+        self._tab = tab
 
     def build_fock(
         self,
@@ -48,13 +48,14 @@ class RKSBuilder:
         if return_energy:
             energy = float(np.einsum("pq,pq->", fock + hcore, den)) / 2
         e_xc, nelec = intw.xc_fock(den * 0.5, fock)
+        self._tab.add_value(e_xc=e_xc)
         if return_energy:
             energy += e_xc
         return fock, energy
 
 
 @define(slots=False)
-class RKS(RHFConverter, RKSBuilder, KSMixin):
+class RKS(RHFConverter, RKSBuilder):
     restricted: ClassVar[bool] = True
     closed_shell: ClassVar[bool] = True
     with_xc: ClassVar[bool] = True
@@ -75,7 +76,14 @@ def rks(
 class SpinKSFockBuilder:
     """Builds spin-separated Fock matrices (shared by UKS and ROKS)."""
 
+    functionals: Sequence[FunctionalSpec]
     k_params: KParams
+    _tab: Tabulator = field(init=False)
+
+    def _scfhook_prerun(self, tab: Tabulator) -> None:
+        setup_functionals(*self.functionals)
+        tab.add_field(e_xc=("XC Energy", "{:16.10f}"), after="e")
+        self._tab = tab
 
     def build_fock(
         self,
@@ -99,13 +107,14 @@ class SpinKSFockBuilder:
             eb = np.einsum("pq,pq->", fb + hcore, db)
             energy = 0.5 * float(ea + eb)
         e_xc, nelec = intw.uxc_fock(da, db, fa, fb)
+        self._tab.add_value(e_xc=e_xc)
         if return_energy:
             energy += e_xc
         return (fa, fb), energy
 
 
 @define(slots=False)
-class UKS(UHFConverter, SpinKSFockBuilder, KSMixin):
+class UKS(UHFConverter, SpinKSFockBuilder):
     restricted: ClassVar[bool] = False
     closed_shell: ClassVar[bool] = False
     with_xc: ClassVar[bool] = True
@@ -125,7 +134,7 @@ def uks(
 
 
 @define(slots=False)
-class ROKS(ROHFConverter, SpinKSFockBuilder, KSMixin):
+class ROKS(ROHFConverter, SpinKSFockBuilder):
     restricted: ClassVar[bool] = True
     closed_shell: ClassVar[bool] = False
     with_xc: ClassVar[bool] = True
