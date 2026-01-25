@@ -27,7 +27,7 @@ class RKSBuilder:
     k_params: KParams
     _tab: Tabulator = field(init=False)
 
-    def _scfhook_prerun(self, tab: Tabulator) -> None:
+    def _hook_scf_prerun(self, tab: Tabulator) -> None:
         setup_functionals(*self.functionals)
         tab.add_field(e_xc=("XC Energy", "{:16.10f}"), after="e")
         self._tab = tab
@@ -80,7 +80,7 @@ class SpinKSFockBuilder:
     k_params: KParams
     _tab: Tabulator = field(init=False)
 
-    def _scfhook_prerun(self, tab: Tabulator) -> None:
+    def _hook_scf_prerun(self, tab: Tabulator) -> None:
         setup_functionals(*self.functionals)
         tab.add_field(e_xc=("XC Energy", "{:16.10f}"), after="e")
         self._tab = tab

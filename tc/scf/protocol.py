@@ -1,11 +1,10 @@
-from .util import Tabulator
 from terachem_util.integral import IntWrapper
 from terachem_util.system import System
 from terachem_util.typing import NDArrayf64, FockLike
 
 from attrs import define
 
-from typing import Protocol, runtime_checkable
+from typing import Protocol
 from typing import ClassVar, Callable, Sequence, TypeGuard, Any
 
 
@@ -75,11 +74,6 @@ def is_dft(method: SCFMethod[Any, Any]) -> TypeGuard[DFTLike]:
 type GuessFn[FockT: FockLike] = Callable[
     [System, str, SCFMethod[FockT, Any]], FockT | None
 ]
-
-
-@runtime_checkable
-class WithSCFHookPreRun(Protocol):
-    def _scfhook_prerun(self, tab: Tabulator) -> None: ...
 
 
 @define(frozen=True)

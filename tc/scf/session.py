@@ -1,3 +1,4 @@
+from .hook import HookRegistry
 from .protocol import SCFResult, SCFMethod
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper
@@ -14,6 +15,7 @@ class SCFSession[FockT: FockLike]:
     mol: System
     method: SCFMethod[FockT, Any]
     intw: IntWrapper
+    hooks: HookRegistry
     _run: Callable[[], SCFResult[FockT]]
 
     @cached_property
@@ -26,4 +28,4 @@ class SCFSession[FockT: FockLike]:
     def gradient(self) -> NDArrayf64:
         from .gradient import gradient
 
-        return gradient(self.intw, self.mol, self.method, self.r)
+        return gradient(self.intw, self.mol, self.method, self.r, self.hooks)

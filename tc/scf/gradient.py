@@ -1,5 +1,6 @@
 from .protocol import SCFMethod, is_dft, SCFResult, KParams
 from .hf import RHFConverter, UHFConverter, ROHFConverter
+from .hook import HookRegistry
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import FockLike, NDArrayf64, NDArrayf64pair
 from terachem_util.system import System
@@ -15,15 +16,18 @@ def gradient[FockT: FockLike](
     mol: System,
     method: SCFMethod[FockT, Any],
     r: SCFResult[FockT],
+    hooks: HookRegistry | None = None,
 ) -> NDArrayf64:
     natom = len(mol.geometry)
-    grad, ptgrad = np.zeros((natom, 3)), np.zeros((natom, 3))
+    grad = np.zeros((natom, 3))
 
     intw.nn_repulsion_grad(grad)
     w = energy_weighted_density(method, r)
     intw.overlap_grad(-w, grad)
-    _gradient(method, intw, r.den, grad, ptgrad)
-    return grad + ptgrad
+    _gradient(method, intw, r.den, grad)
+    if hooks:
+        hooks.hook_gradient_postrun(method, intw, r.den, grad)
+    return grad
 
 
 @singledispatch
@@ -32,7 +36,6 @@ def _gradient[FockT: FockLike](
     intw: IntWrapper,
     den: FockT,
     grad: NDArrayf64,
-    ptgrad: NDArrayf64,
 ) -> None:
     raise ValueError(f"Unsupported method: {method.__class__.__name__}")
 
@@ -43,10 +46,11 @@ def _gradient_closed_shell(
     intw: IntWrapper,
     den: NDArrayf64,
     grad: NDArrayf64,
-    ptgrad: NDArrayf64,
 ) -> None:
     assert method.restricted
+    ptgrad = np.zeros_like(grad)
     intw.hcore_grad(den, grad, ptgrad)
+    grad += ptgrad
     intw.j_grad(den, den, grad)
     k = get_k_params(method)
     if k:
@@ -62,11 +66,12 @@ def _gradient_open_shell(
     intw: IntWrapper,
     den: NDArrayf64pair,
     grad: NDArrayf64,
-    ptgrad: NDArrayf64,
 ) -> None:
     da, db = den
     d_total = da + db
+    ptgrad = np.zeros_like(grad)
     intw.hcore_grad(d_total, grad, ptgrad)
+    grad += ptgrad
     intw.j_grad(d_total, d_total, grad)
     k = get_k_params(method)
     if k:

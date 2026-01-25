@@ -1,4 +1,5 @@
-from .protocol import SCFMethod, is_dft, GuessFn, WithSCFHookPreRun, SCFResult
+from .protocol import SCFMethod, is_dft, GuessFn, SCFResult
+from .hook import HookRegistry, Ref
 from .diis import DIIS
 from .session import SCFSession
 from .util import Tabulator, timeblock
@@ -6,7 +7,7 @@ from terachem_util.system import System
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, FockLike
 
-from attrs import define, evolve, Factory
+from attrs import define, evolve, Factory, field
 
 import logging
 from contextlib import contextmanager
@@ -22,14 +23,19 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
     mol: System
     basis: str
     method: SCFMethod[FockT, DIISFockT]
+    external_methods: list[Any] = Factory(list)
     diis: DIIS[DIISFockT] = Factory(DIIS)
     guess_fn: GuessFn[FockT] | None = None
     intw: IntWrapper = Factory(IntWrapper)
     conv_thre: float = 1.0e-6
     max_iter: int = 100
+    _hooks: HookRegistry = field(init=False, factory=HookRegistry)
 
     def __attrs_post_init__(self):
         assert self.max_iter > 0, "max_iter must be positive"
+        self._hooks.register(self.method)
+        for em in self.external_methods:
+            self._hooks.register(em)
 
     def _scf_cycle(
         self,
@@ -63,7 +69,9 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
         guess_fn = self.guess_fn or default_guess
         guess = guess_fn(self.mol, self.basis, self.method)
         with self.intw.use_for(self.mol, self.basis, dft=is_dft(self.method)):
-            yield SCFSession(self.mol, self.method, self.intw, lambda: self._run(guess))
+            yield SCFSession(
+                self.mol, self.method, self.intw, self._hooks, lambda: self._run(guess)
+            )
 
     def _run(self, guess: FockT | None = None) -> SCFResult[FockT]:
         tab = Tabulator()
@@ -74,12 +82,13 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
             e=("Energy", "{:16.10f}"),
             t=("Time", "{:5.2f}"),
         )
-        if isinstance(self.method, WithSCFHookPreRun):
-            self.method._scfhook_prerun(tab)
+        self._hooks.hook_scf_prerun(tab)
 
-        e_nuc = self.intw.nn_repulsion()
+        e_nuc_ref = Ref(self.intw.nn_repulsion())
         hcore = self.intw.build_hcore()
         s, x = self.intw.compute_overlap()
+        self._hooks.hook_scf_preloop(self.intw, e_nuc_ref, hcore, s, x)
+        e_nuc = e_nuc_ref.value
 
         den = guess
         if den is None:
