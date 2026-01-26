@@ -4,7 +4,7 @@ Direct CI, adapted from tests/tests/CIBox/naphthalene_FP64
 
 from terachem import intbox, cibox
 from terachem_util import use, gpubox
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntOptions, use_integral
 from tc.scf.hf import RHFBuilder
 from terachem_util.ci import (
     cibox as _cibox,
@@ -71,8 +71,8 @@ def load_c0_to_density(c0_file):
     return build_density(c0, nocc)
 
 
-intw = IntWrapper(thresp=thresp, thredp=thredp)
-with use(gpubox([0])), intw.use_for(mol, basis):
+intopts = IntOptions(thresp=thresp, thredp=thredp)
+with use(gpubox([0])), use_integral(mol, basis, opts=intopts) as intw:
     hcore = intw.build_hcore()
     e_nuc = intw.nn_repulsion()
 

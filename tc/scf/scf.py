@@ -4,7 +4,7 @@ from .diis import DIIS
 from .session import SCFSession
 from .util import Tabulator, timeblock
 from terachem_util.system import System
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntWrapper, IntOptions, use_integral
 from terachem_util.typing import NDArrayf64, FockLike
 
 from attrs import define, evolve, Factory, field
@@ -26,9 +26,10 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
     external_methods: list[Any] = Factory(list)
     diis: DIIS[DIISFockT] = Factory(DIIS)
     guess_fn: GuessFn[FockT] | None = None
-    intw: IntWrapper = Factory(IntWrapper)
+    intopts: IntOptions = Factory(IntOptions)
     conv_thre: float = 1.0e-6
     max_iter: int = 100
+    intw: IntWrapper = field(init=False)
     _hooks: HookRegistry = field(init=False, factory=HookRegistry)
 
     def __attrs_post_init__(self):
@@ -68,7 +69,9 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
     def session(self) -> Iterator[SCFSession[FockT]]:
         guess_fn = self.guess_fn or default_guess
         guess = guess_fn(self.mol, self.basis, self.method)
-        with self.intw.use_for(self.mol, self.basis, dft=is_dft(self.method)):
+        with use_integral(
+            self.mol, self.basis, dft=is_dft(self.method), opts=self.intopts
+        ) as self.intw:
             yield SCFSession(
                 self.mol, self.method, self.intw, self._hooks, lambda: self._run(guess)
             )
