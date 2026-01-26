@@ -117,21 +117,38 @@ class IntWrapper:
         omega: float = 0.0,  # for intbox only
     ) -> NDArrayf64:
         self._setup_guard()
-        fr, lr = scale_full_range, scale_long_range
         hcore = np.zeros((self.bi.nao_cart, self.bi.nao_cart))
-        xyzq = np.c_[self.system.geometry, self.system.charges]
         if self.periodic:
             from terachem import periodicbox
 
             periodicbox.one_e_k_core(hcore)
-            periodicbox.one_e_v_core(fr, lr, self.thre_oe, len(xyzq), xyzq, hcore)
         else:
             from terachem import intbox
 
             intbox.one_e_k_core(hcore)
+        xyzq = np.c_[self.system.geometry, self.system.charges]
+        self.onee_v(xyzq, hcore, scale_full_range, scale_long_range, omega)
+        return hcore
+
+    def onee_v(
+        self,
+        xyzq: NDArrayf64,
+        hcore: NDArrayf64,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+        omega: float = 0.0,  # for intbox only
+    ):
+        self._setup_guard()
+        fr, lr = scale_full_range, scale_long_range
+        if self.periodic:
+            from terachem import periodicbox
+
+            periodicbox.one_e_v_core(fr, lr, self.thre_oe, len(xyzq), xyzq, hcore)
+        else:
+            from terachem import intbox
+
             omega = self.omega if self.omega is not None and not omega else omega
             intbox.one_e_v_core(fr, lr, omega, self.thre_oe, len(xyzq), xyzq, hcore)
-        return hcore
 
     def hcore_grad(
         self,
@@ -143,19 +160,40 @@ class IntWrapper:
         omega: float = 0.0,  # for intbox only
     ):
         self._setup_guard()
-        fr, lr = scale_full_range, scale_long_range
-        xyzq = np.c_[self.system.geometry, self.system.charges]
         if self.periodic:
             from terachem import periodicbox
 
             periodicbox.one_e_k_gradient(density, grad)
+        else:
+            from terachem import intbox
+
+            intbox.one_e_k_grad(density, grad)
+        xyzq = np.c_[self.system.geometry, self.system.charges]
+        self.onee_v_grad(
+            xyzq, density, grad, ptgrad, scale_full_range, scale_long_range, omega
+        )
+
+    def onee_v_grad(
+        self,
+        xyzq: NDArrayf64,
+        density: NDArrayf64,
+        grad: NDArrayf64,
+        ptgrad: NDArrayf64,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+        omega: float = 0.0,  # for intbox only
+    ):
+        self._setup_guard()
+        fr, lr = scale_full_range, scale_long_range
+        if self.periodic:
+            from terachem import periodicbox
+
             periodicbox.one_e_v_gradient(
                 fr, lr, self.thre_oe, len(xyzq), xyzq, density, grad, ptgrad
             )
         else:
             from terachem import intbox
 
-            intbox.one_e_k_grad(density, grad)
             omega = self.omega if self.omega is not None and not omega else omega
             intbox.one_e_v_grad(
                 fr, lr, omega, self.thre_oe, len(xyzq), xyzq, density, grad, ptgrad

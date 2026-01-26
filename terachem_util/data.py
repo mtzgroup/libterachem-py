@@ -183,3 +183,4 @@ _atomic_info = {
 
 atomic_row = FancyDict[int]({symbol: x[0] for symbol, x in _atomic_info.items()})
 atomic_radius = FancyDict[float]({symbol: x[3] for symbol, x in _atomic_info.items()})
+atomic_mass = FancyDict[float]({symbol: x[4] for symbol, x in _atomic_info.items()})

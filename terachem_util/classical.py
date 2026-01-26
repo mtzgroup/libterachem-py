@@ -6,7 +6,7 @@ from typing import Sequence
 from .typing import NDArrayf64
 
 
-def nn_repulsion(coords: NDArrayf64, charges: Sequence[int]) -> float:
+def nn_repulsion(coords: NDArrayf64, charges: Sequence[int | float]) -> float:
     charges_arr = np.asarray(charges, dtype=float)
     n_atoms = len(coords)
     if n_atoms < 2:
@@ -18,7 +18,7 @@ def nn_repulsion(coords: NDArrayf64, charges: Sequence[int]) -> float:
 
 
 def nn_repulsion_grad(
-    coords: NDArrayf64, charges: Sequence[int], grad: NDArrayf64
+    coords: NDArrayf64, charges: Sequence[int | float], grad: NDArrayf64
 ) -> None:
     charges_arr = np.asarray(charges, dtype=float)
     n_atoms = len(coords)
