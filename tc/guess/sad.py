@@ -2,18 +2,19 @@ from .sad_sa import spherical_average_sad_cart
 from .hcore import hcore_guess
 from ..scf.diis import DIIS
 from ..scf.scf import SCF
-from ..scf.hf import uhf
+from ..scf.hf import uhf, RHFConverter, UHFConverter, ROHFConverter
 from ..scf.protocol import SCFMethod
 from terachem_util.system import System
 from terachem_util.basis import BasisInfo
 from terachem_util.data import ground_state_spin, atomic_numbers
 from terachem_util.integral import IntOptions
-from terachem_util.typing import NDArrayf64, FockLike
+from terachem_util.typing import NDArrayf64, NDArrayf64pair, FockLike
 
 import numpy as np
 
 import logging
 from contextlib import contextmanager
+from functools import singledispatch
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -25,33 +26,54 @@ def sad_guess[FockT: FockLike](
     mol: System, basis: str, method: SCFMethod[FockT, Any]
 ) -> FockT:
     atoms = mol.atm_names
+    bi = BasisInfo.from_basis_file(basis, atoms)
+    return _sad_guess(method, basis, bi, atoms)
+
+
+@singledispatch
+def _sad_guess[FockT: FockLike](
+    method: SCFMethod[FockT, Any], basis: str, bi: BasisInfo, atoms: list[str]
+) -> FockT:
+    raise ValueError(f"Unsupported method: {method.__class__.__name__}")
+
+
+@_sad_guess.register(RHFConverter)
+def _sad_guess_closed_shell(
+    method: SCFMethod[NDArrayf64, Any], basis: str, bi: BasisInfo, atoms: list[str]
+) -> NDArrayf64:
     atoms_unique = sorted(set(atoms))
     dms_unique = {}
     for atom in atoms_unique:
         da, db = atomic_uhf_density(atom, basis)
-        if method.closed_shell:
-            dms_unique[atom] = da + db
-        else:
-            da = db = (da + db) / 2
-            dms_unique[atom] = (da, db)
-
-    bi = BasisInfo.from_basis_file(basis, atoms)
+        dms_unique[atom] = da + db
     nao = bi.nao_cart
-    if method.closed_shell:
-        d0 = np.zeros((nao, nao), dtype=np.float64)
-        for atmi, ranges_atm in enumerate(bi.ranges_atom_cart):
-            to_atom = np.concatenate(ranges_atm)
-            d0[np.ix_(to_atom, to_atom)] = dms_unique[atoms[atmi]]
-        return d0  # type: ignore
-    else:
-        da0 = np.zeros((nao, nao), dtype=np.float64)
-        db0 = np.zeros((nao, nao), dtype=np.float64)
-        for atmi, ranges_atm in enumerate(bi.ranges_atom_cart):
-            to_atom = np.concatenate(ranges_atm)
-            da, db = dms_unique[atoms[atmi]]
-            da0[np.ix_(to_atom, to_atom)] = da
-            db0[np.ix_(to_atom, to_atom)] = db
-        return (da0, db0)  # type: ignore
+    d0 = np.zeros((nao, nao), dtype=np.float64)
+    for atmi, ranges_atm in enumerate(bi.ranges_atom_cart):
+        to_atom = np.concatenate(ranges_atm)
+        d0[np.ix_(to_atom, to_atom)] = dms_unique[atoms[atmi]]
+    return d0
+
+
+@_sad_guess.register(UHFConverter)
+@_sad_guess.register(ROHFConverter)
+def _sad_guess_open_shell(
+    method: SCFMethod[NDArrayf64pair, Any], basis: str, bi: BasisInfo, atoms: list[str]
+) -> NDArrayf64pair:
+    atoms_unique = sorted(set(atoms))
+    dms_unique = {}
+    for atom in atoms_unique:
+        da, db = atomic_uhf_density(atom, basis)
+        da = db = (da + db) / 2
+        dms_unique[atom] = (da, db)
+    nao = bi.nao_cart
+    da0 = np.zeros((nao, nao), dtype=np.float64)
+    db0 = np.zeros((nao, nao), dtype=np.float64)
+    for atmi, ranges_atm in enumerate(bi.ranges_atom_cart):
+        to_atom = np.concatenate(ranges_atm)
+        da, db = dms_unique[atoms[atmi]]
+        da0[np.ix_(to_atom, to_atom)] = da
+        db0[np.ix_(to_atom, to_atom)] = db
+    return da0, db0
 
 
 def atomic_uhf_density(
