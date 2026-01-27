@@ -26,25 +26,22 @@ These are usually set up if you have a TeraChem module loaded.
 Make sure that
 - `${TeraChem_src}` (default to `..`) is pointing to the TeraChem source directory.
 
+We use `pixi` ([installation](https://pixi.prefix.dev/latest/installation/)) to manage the development environment.
+
 ```bash
-conda env create --file environment.yml
-conda activate libtcpy-dev
-pre-commit install
-make generate
-CXX=$(which icpx) bear -- make -j$(nproc)
+pixi run setup
 ```
 
 #### Compilation
 
 ```bash
 # *box/src/*box.h -> .cpp .pyi
-make generate
+pixi run generate
 # .cpp -> .so
-make -j$(nproc)
-# .so .pyi -> .whl
-make wheel
-# You can then pip install the wheel file produced in `dist/`
+pixi run compile
 ```
+
+For packaging, run `pixi run build` to produce wheel files in `dist/`.
 
 #### `LibTeraChem.jl`
 

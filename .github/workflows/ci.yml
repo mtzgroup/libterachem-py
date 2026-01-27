@@ -36,6 +36,20 @@ jobs:
         run: |
           mv terachem /data/actions-scratch/${{ github.run_id }}
 
+  setup-pixi:
+    runs-on: self-hosted
+    needs: setup
+    container:
+      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
+      volumes:
+        - /data/actions-scratch/${{ github.run_id }}:/_work
+    steps:
+      - name: Install pixi
+        run: |
+          apt-get update
+          apt-get install -y curl
+          curl -fsSL https://pixi.sh/install.sh | PIXI_HOME=/_work/.pixi bash
+
   build-terachem:
     runs-on: [self-hosted, 2gpus]
     needs: setup
@@ -56,9 +70,9 @@ jobs:
       fail-fast: false
       max-parallel: 1  # sequential
       matrix:
-        PYTHON_VERSION: ['3.12', '3.13', '3.14']
+        PIXI_ENV: ['py312', 'py313', 'py314']
     runs-on: self-hosted
-    needs: [build-terachem]
+    needs: [setup-pixi, build-terachem]
     container:
       image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
       volumes:
@@ -66,30 +80,26 @@ jobs:
       env:
         TeraChem: /_work/build
         CUDA_VISIBLE_DEVICES: ${{ env.CUDA_VISIBLE_DEVICES }}
+    defaults:
+      run:
+        shell: pixi run --environment ${{ matrix.PIXI_ENV }} bash -e {0}
+        working-directory: /_work/libterachem-py
     steps:
+      - name: Setup PATH
+        shell: bash
+        run: echo "/_work/.pixi/bin" >> $GITHUB_PATH
       - name: Env setup & build
         run: |
           export LD_LIBRARY_PATH=$TeraChem/lib:$LD_LIBRARY_PATH
-          cd /_work/libterachem-py
-          source /root/.bashrc
-          eval "$(micromamba shell hook --shell=bash)"
-          awk -v ver=${{ matrix.PYTHON_VERSION }} '/^- python=/{sub(/=.*/, "=" ver)}1' environment.yml > environment-${{ matrix.PYTHON_VERSION }}.yml
-          micromamba create -n py${{ matrix.PYTHON_VERSION }} -c conda-forge -f environment-${{ matrix.PYTHON_VERSION }}.yml
-          micromamba activate py${{ matrix.PYTHON_VERSION }}
           make clean
           make generate
           make -j$(nproc)
           make wheel
           ls -l dist
-          pip install dist/*.whl
+          touch pyproject.toml  # trigger pixi rebuild to include the new .so file
       - name: Run tests
         run: |
           export LD_LIBRARY_PATH=$TeraChem/lib:$LD_LIBRARY_PATH
-          cd /_work/libterachem-py
-          source /root/.bashrc
-          eval "$(micromamba shell hook --shell=bash)"
-          micromamba activate py${{ matrix.PYTHON_VERSION }}
-          pip install pyscf
           pytest -v --durations=0 tests/
       - name: Collect wheels for release
         run: |

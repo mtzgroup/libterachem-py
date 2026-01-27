@@ -11,6 +11,8 @@ import re
 class CustomBuildHook(BuildHookInterface):
     def initialize(self, version, build_data):
         lib = find_lib()
+        if lib is None:
+            return
         lib_norm = re.sub(r"\.cu\d+", "", lib)
         build_data["force_include"] |= {lib: lib_norm}
         build_data["pure_python"] = False
@@ -21,15 +23,21 @@ class CustomBuildHook(BuildHookInterface):
 
 class CustomMetadataHook(MetadataHookInterface):
     def update(self, metadata):
-        lib = find_lib()
-        cuda_major = lib.split(".")[1][2:]
         base_version = self.config.get("base_version")
+        lib = find_lib()
+        if lib is None:
+            metadata["version"] = base_version
+            return
+        cuda_major = lib.split(".")[1][2:]
         metadata["version"] = f"{base_version}+cuda{cuda_major}"
 
 
 @cache
 def find_lib():
     libs = list(map(str, Path(".").glob("terachem.*.so")))
+    if len(libs) == 0:
+        print("No terachem.*.so files found, assuming in-place build")
+        return None
     assert len(libs) == 1, f"Found multiple terachem.*.so files: {libs}"
     return libs[0]
 
