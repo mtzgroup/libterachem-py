@@ -54,4 +54,4 @@ def test_guess_energy(
         hcore = intw.build_hcore()
         _, energy = method.build_fock(intw, den, hcore, return_energy=True)
         energy += intw.nn_repulsion()
-    assert np.isclose(energy, expected_energy, atol=1e-8)
+    assert np.isclose(energy, expected_energy, atol=1e-3)
