@@ -2,7 +2,7 @@ from .protocol import SCFMethod, is_dft, GuessFn, SCFResult
 from .hook import HookRegistry, Ref
 from .diis import DIIS
 from .session import SCFSession
-from .util import Tabulator, timeblock
+from .util import Tabulator, time_integral
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper, IntOptions, use_integral
 from terachem_util.typing import NDArrayf64, FockLike
@@ -29,6 +29,7 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
     intopts: IntOptions = Factory(IntOptions)
     conv_thre: float = 1.0e-6
     max_iter: int = 100
+    timing: bool = False
     intw: IntWrapper = field(init=False)
     _hooks: HookRegistry = field(init=False, factory=HookRegistry)
 
@@ -46,17 +47,21 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
         x: NDArrayf64,
         e_nuc: float,
         cycle: int,
+        tab: Tabulator,
     ) -> tuple[SCFResult[FockT], float]:
         """Perform one SCF cycle."""
         fock, energy = self.method.build_fock(self.intw, den, hcore, return_energy=True)
         energy += e_nuc
 
-        fock_d, error = self.method.prepare_diis(fock, den, s, x, cycle)
-        self.diis.add_iteration(fock_d, error)
-        drms = self.diis.get_latest_drms()
-        fock_p = self.diis.extrapolate_fock()
+        with tab.add_timing("t_diis"):
+            fock_d, error = self.method.prepare_diis(fock, den, s, x, cycle)
+            self.diis.add_iteration(fock_d, error)
+            drms = self.diis.get_latest_drms()
+            fock_p = self.diis.extrapolate_fock()
 
-        den_p, eps, mo_coeff = self.method.fock2density(fock_p, x, cycle)
+        with tab.add_timing("t_diag"):
+            den_p, eps, mo_coeff = self.method.fock2density(fock_p, x, cycle)
+
         return SCFResult(
             energy=energy, fock=fock, den=den_p, mo_energy=eps, mo_coeff=mo_coeff
         ), drms
@@ -85,6 +90,9 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
             e=("Energy", "{:16.10f}"),
             t=("Time", "{:5.2f}"),
         )
+        if self.timing:
+            tab.add_field(t_diis=("DIIS", "{:5.2f}"), t_diag=("Diag", "{:5.2f}"))
+            self.intw = time_integral(self.intw, tab, self.method)
         self._hooks.hook_scf_prerun(tab)
 
         e_nuc_ref = Ref(self.intw.nn_repulsion())
@@ -101,8 +109,8 @@ class SCF[FockT: FockLike, DIISFockT: FockLike]:
         r = cast(SCFResult[FockT], None)
         logger.info(tab.sprint_header())
         for cycle in range(1, self.max_iter + 1):
-            with timeblock(lambda t: tab.add_value(t=t)):
-                r, drms = self._scf_cycle(den, hcore, s, x, e_nuc, cycle)
+            with tab.add_timing("t"):
+                r, drms = self._scf_cycle(den, hcore, s, x, e_nuc, cycle, tab)
             tab.add_value(iter=cycle, drms=drms, de=r.energy - energy_prev, e=r.energy)
             logger.info(tab.sprint())
             if drms < self.conv_thre:
