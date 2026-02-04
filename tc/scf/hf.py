@@ -1,4 +1,4 @@
-from .diis import DIIS
+from .converger.diis_impl import DIIS
 from .protocol import SCFMethod
 from terachem_util.system import System
 from terachem_util.linalg import diagonalize_fock, build_density

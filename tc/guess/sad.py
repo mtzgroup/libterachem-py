@@ -1,6 +1,6 @@
 from .sad_sa import spherical_average_sad_cart
 from .hcore import hcore_guess
-from ..scf.diis import DIIS
+from ..scf.converger import DIIS
 from ..scf.scf import SCF
 from ..scf.hf import uhf, RHFConverter, UHFConverter, ROHFConverter
 from ..scf.protocol import SCFMethod
@@ -91,7 +91,7 @@ def atomic_uhf_density(
         atom_mol,
         basis=basis,
         method=uhf(atom_mol),
-        diis=DIIS(),
+        converger=DIIS(),
         guess_fn=hcore_guess,
         intopts=intopts,
     )

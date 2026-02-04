@@ -1,4 +1,4 @@
 from .scf import SCF
-from .diis import DIIS
+from .converger import DIIS
 
 __all__ = ["SCF", "DIIS"]
