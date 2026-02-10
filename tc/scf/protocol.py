@@ -20,21 +20,20 @@ class FockBuilder[FockT: FockLike](Protocol):
         ...
 
 
-class FockConverter[FockT: FockLike, DIISFockT: FockLike](Protocol):
-    def prepare_diis(
+class FockConverter[FockT: FockLike, EffFockT: FockLike](Protocol):
+    def effective_fock(
         self,
         fock: FockT,
-        den: FockT,
         s: NDArrayf64,
         x: NDArrayf64,
         cycle: int,
-    ) -> tuple[DIISFockT, DIISFockT]:
-        """Prepare Fock and error matrices for DIIS."""
+    ) -> EffFockT:
+        """Build effective Fock matrix."""
         ...
 
     def fock2density(
         self,
-        fock: DIISFockT,
+        fock: EffFockT,
         x: NDArrayf64,
         cycle: int,
     ) -> tuple[FockT, FockT, FockT]:
@@ -42,9 +41,9 @@ class FockConverter[FockT: FockLike, DIISFockT: FockLike](Protocol):
         ...
 
 
-class SCFMethod[FockT: FockLike, DIISFockT: FockLike](
+class SCFMethod[FockT: FockLike, EffFockT: FockLike](
     FockBuilder[FockT],
-    FockConverter[FockT, DIISFockT],
+    FockConverter[FockT, EffFockT],
     Protocol,
 ):
     restricted: ClassVar[bool]

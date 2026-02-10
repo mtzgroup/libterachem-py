@@ -15,8 +15,8 @@ from typing import ClassVar, Sequence, Protocol
 logger = logging.getLogger(__name__)
 
 
-class DFTMethod[FockT: FockLike, DIISFockT: FockLike](
-    SCFMethod[FockT, DIISFockT], DFTLike, Protocol
+class DFTMethod[FockT: FockLike, EffFockT: FockLike](
+    SCFMethod[FockT, EffFockT], DFTLike, Protocol
 ):
     pass
 

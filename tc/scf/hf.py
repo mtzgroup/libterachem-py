@@ -1,4 +1,3 @@
-from .converger.diis_impl import DIIS
 from .protocol import SCFMethod
 from terachem_util.system import System
 from terachem_util.linalg import diagonalize_fock, build_density
@@ -35,15 +34,8 @@ class RHFBuilder:
 class RHFConverter:
     nocc: int
 
-    def prepare_diis(
-        _self,
-        fock: NDArrayf64,
-        den: NDArrayf64,
-        s: NDArrayf64,
-        x: NDArrayf64,
-        cycle: int,
-    ) -> tuple[NDArrayf64, NDArrayf64]:
-        return fock, DIIS.compute_error(fock, den, s, x)
+    def effective_fock(_self, fock: NDArrayf64, s, x, cycle) -> NDArrayf64:
+        return fock
 
     def fock2density(
         self, fock: NDArrayf64, x: NDArrayf64, cycle: int
@@ -100,19 +92,8 @@ class UHFConverter:
     nocc: tuple[int, int]
     mix_angle: float = 0.0
 
-    def prepare_diis(
-        _self,
-        fock: NDArrayf64pair,
-        den: NDArrayf64pair,
-        s: NDArrayf64,
-        x: NDArrayf64,
-        cycle: int,
-    ) -> tuple[NDArrayf64pair, NDArrayf64pair]:
-        fa, fb = fock
-        da, db = den
-        err_a = DIIS.compute_error(fa, da, s, x)
-        err_b = DIIS.compute_error(fb, db, s, x)
-        return fock, (err_a, err_b)
+    def effective_fock(_self, fock: NDArrayf64pair, s, x, cycle) -> NDArrayf64pair:
+        return fock
 
     def fock2density(
         self, fock: NDArrayf64pair, x: NDArrayf64, cycle: int
@@ -169,18 +150,14 @@ class ROHFConverter:
     # cached orbitals for Roothaan effective Fock construction
     _c: NDArrayf64 | None = None
 
-    def prepare_diis(
+    def effective_fock(
         self,
         fock: NDArrayf64pair,
-        den: NDArrayf64pair,
         s: NDArrayf64,
         x: NDArrayf64,
         cycle: int,
-    ) -> tuple[NDArrayf64, NDArrayf64]:
+    ) -> NDArrayf64:
         fa, fb = fock
-        da, db = den
-        err_a = DIIS.compute_error(fa, da, s, x)
-        err_b = DIIS.compute_error(fb, db, s, x)
         if cycle == 1:
             # initialize orbitals from fa
             _, c = diagonalize_fock(fa, x)
@@ -188,7 +165,7 @@ class ROHFConverter:
             assert self._c is not None
             c = self._c
         feff = ROHFConverter._build_effective_fock(fa, fb, s, c, self.nocc)
-        return feff, err_a + err_b
+        return feff
 
     def fock2density(
         self, fock: NDArrayf64, x: NDArrayf64, cycle: int

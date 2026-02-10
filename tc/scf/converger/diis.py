@@ -1,15 +1,18 @@
 from .diis_impl import DIIS as DIISImpl
 from .protocol import SCFState
 from ..util import Tabulator
+from ..hf import RHFConverter, UHFConverter, ROHFConverter
 from ..protocol import SCFMethod
-from terachem_util.typing import FockLike, NDArrayf64
+from terachem_util.typing import FockLike, NDArrayf64, NDArrayf64pair
 
 from attrs import define, field
 
+from functools import singledispatch
+
 
 @define
-class DIIS[FockT: FockLike, DIISFockT: FockLike]:
-    diis: DIISImpl[DIISFockT] = field(init=False)
+class DIIS[FockT: FockLike, EffFockT: FockLike]:
+    diis: DIISImpl[EffFockT] = field(init=False)
     max_vec: int = 10
     conv_thre: float = 1.0e-6
     timing: bool = False
@@ -29,7 +32,7 @@ class DIIS[FockT: FockLike, DIISFockT: FockLike]:
 
     def step(
         self,
-        method: SCFMethod[FockT, DIISFockT],
+        method: SCFMethod[FockT, EffFockT],
         fock: FockT,
         den: FockT,
         s: NDArrayf64,
@@ -38,7 +41,8 @@ class DIIS[FockT: FockLike, DIISFockT: FockLike]:
         tab: Tabulator,
     ) -> SCFState[FockT]:
         with tab.add_timing("t_diis"):
-            fock_d, error = method.prepare_diis(fock, den, s, x, cycle)
+            error = compute_error(method, fock, den, s, x)
+            fock_d = method.effective_fock(fock, s, x, cycle)
             self.diis.add_iteration(fock_d, error)
             drms = self.diis.get_latest_drms()
             fock_p = self.diis.extrapolate_fock()
@@ -53,3 +57,27 @@ class DIIS[FockT: FockLike, DIISFockT: FockLike]:
             mo_coeff=mo_coeff,
             converged=drms < self.conv_thre,
         )
+
+
+@singledispatch
+def compute_error[FockT: FockLike, EffFockT: FockLike](
+    method: SCFMethod[FockT, EffFockT], fock: FockT, den: FockT, s, x
+) -> EffFockT:
+    raise NotImplementedError(f"Unsupported method: {method.__class__.__name__}")
+
+
+@compute_error.register(RHFConverter)
+def _(method, fock: NDArrayf64, den: NDArrayf64, s, x) -> NDArrayf64:
+    return DIISImpl.compute_error(fock, den, s, x)
+
+
+@compute_error.register(UHFConverter)
+def _(method, fock: NDArrayf64pair, den: NDArrayf64pair, s, x) -> NDArrayf64pair:
+    (fa, fb), (da, db) = fock, den
+    return DIISImpl.compute_error(fa, da, s, x), DIISImpl.compute_error(fb, db, s, x)
+
+
+@compute_error.register(ROHFConverter)
+def _(method, fock: NDArrayf64pair, den: NDArrayf64pair, s, x) -> NDArrayf64:
+    (fa, fb), (da, db) = fock, den
+    return DIISImpl.compute_error(fa, da, s, x) + DIISImpl.compute_error(fb, db, s, x)
