@@ -37,12 +37,13 @@ class RHFConverter:
     def effective_fock(_self, fock: NDArrayf64, s, x, cycle) -> NDArrayf64:
         return fock
 
-    def fock2density(
-        self, fock: NDArrayf64, x: NDArrayf64, cycle: int
-    ) -> tuple[NDArrayf64, NDArrayf64, NDArrayf64]:
-        eps, mo_coeff = diagonalize_fock(fock, x)
-        den = build_density(mo_coeff, self.nocc, restricted=True)
-        return den, eps, mo_coeff
+    def diagonalize(
+        _self, fock: NDArrayf64, x: NDArrayf64
+    ) -> tuple[NDArrayf64, NDArrayf64]:
+        return diagonalize_fock(fock, x)
+
+    def build_density(self, mo_coeff: NDArrayf64, cycle: int) -> NDArrayf64:
+        return build_density(mo_coeff, self.nocc, restricted=True)
 
 
 class RHF(RHFBuilder, RHFConverter):
@@ -95,18 +96,22 @@ class UHFConverter:
     def effective_fock(_self, fock: NDArrayf64pair, s, x, cycle) -> NDArrayf64pair:
         return fock
 
-    def fock2density(
-        self, fock: NDArrayf64pair, x: NDArrayf64, cycle: int
-    ) -> tuple[NDArrayf64pair, NDArrayf64pair, NDArrayf64pair]:
+    def diagonalize(
+        _self, fock: NDArrayf64pair, x: NDArrayf64
+    ) -> tuple[NDArrayf64pair, NDArrayf64pair]:
         fa, fb = fock
         eps_a, ca = diagonalize_fock(fa, x)
         eps_b, cb = diagonalize_fock(fb, x)
+        return (eps_a, eps_b), (ca, cb)
+
+    def build_density(self, mo_coeff: NDArrayf64pair, cycle: int) -> NDArrayf64pair:
+        ca, cb = mo_coeff
         na, nb = self.nocc
         if self.mix_angle != 0.0 and cycle == 1:
             UHFConverter._mix_frontier_orbitals(ca, na, self.mix_angle)
         da = build_density(ca, na, restricted=False)
         db = build_density(cb, nb, restricted=False)
-        return (da, db), (eps_a, eps_b), (ca, cb)
+        return da, db
 
     @staticmethod
     def _mix_frontier_orbitals(ca: NDArrayf64, na: int, mix_angle: float):
@@ -167,21 +172,19 @@ class ROHFConverter:
         feff = ROHFConverter._build_effective_fock(fa, fb, s, c, self.nocc)
         return feff
 
-    def fock2density(
-        self, fock: NDArrayf64, x: NDArrayf64, cycle: int
-    ) -> tuple[NDArrayf64pair, NDArrayf64pair, NDArrayf64pair]:
-        """Diagonalize Roothaan effective Fock to get single orbital set, then build spin densities."""
-        eps, c = diagonalize_fock(fock, x)
-        # orbitals for the next cycle
-        self._c = c
+    def diagonalize(
+        _self, fock: NDArrayf64, x: NDArrayf64
+    ) -> tuple[NDArrayf64, NDArrayf64]:
+        return diagonalize_fock(fock, x)
 
+    def build_density(self, mo_coeff: NDArrayf64, cycle: int) -> NDArrayf64pair:
+        # orbitals for the next cycle
+        self._c = mo_coeff
         ndocc, nopen = self.nocc
         nalpha_occ = ndocc + nopen
-        da = build_density(c, nalpha_occ, restricted=False)
-        db = build_density(c, ndocc, restricted=False)
-
-        # orbitals/energies are duplicated since they're shared
-        return (da, db), (eps, eps), (c, c)
+        da = build_density(mo_coeff, nalpha_occ, restricted=False)
+        db = build_density(mo_coeff, ndocc, restricted=False)
+        return da, db
 
     @staticmethod
     def _build_effective_fock(

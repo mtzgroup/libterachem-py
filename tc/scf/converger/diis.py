@@ -39,7 +39,7 @@ class DIIS[FockT: FockLike, EffFockT: FockLike]:
         x: NDArrayf64,
         cycle: int,
         tab: Tabulator,
-    ) -> SCFState[FockT]:
+    ) -> SCFState[FockT, EffFockT]:
         with tab.add_timing("t_diis"):
             error = compute_error(method, fock, den, s, x)
             fock_d = method.effective_fock(fock, s, x, cycle)
@@ -48,7 +48,8 @@ class DIIS[FockT: FockLike, EffFockT: FockLike]:
             fock_p = self.diis.extrapolate_fock()
 
         with tab.add_timing("t_diag"):
-            den_p, eps, mo_coeff = method.fock2density(fock_p, x, cycle)
+            eps, mo_coeff = method.diagonalize(fock_p, x)
+            den_p = method.build_density(mo_coeff, cycle)
 
         tab.add_value(drms=drms)
         return SCFState(

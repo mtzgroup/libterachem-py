@@ -7,19 +7,19 @@ from terachem_util.typing import FockLike, NDArrayf64
 from attrs import define
 
 from functools import cached_property
-from typing import Callable, Any
+from typing import Callable
 
 
 @define(slots=False)
-class SCFSession[FockT: FockLike]:
+class SCFSession[FockT: FockLike, EffFockT: FockLike]:
     mol: System
-    method: SCFMethod[FockT, Any]
+    method: SCFMethod[FockT, EffFockT]
     intw: IntWrapper
     hooks: HookRegistry
-    _run: Callable[[], SCFResult[FockT]]
+    _run: Callable[[], SCFResult[FockT, EffFockT]]
 
     @cached_property
-    def r(self) -> SCFResult[FockT]:
+    def r(self) -> SCFResult[FockT, EffFockT]:
         return self._run()
 
     def energy(self) -> float:

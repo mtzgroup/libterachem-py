@@ -4,27 +4,27 @@ from ..util import Tabulator
 
 from attrs import define
 
-from typing import Protocol, Any
+from typing import Protocol
 
 
 @define(frozen=True)
-class SCFState[FT: FockLike]:
+class SCFState[FT: FockLike, EFT: FockLike]:
     den: FT
-    mo_energy: FT
-    mo_coeff: FT
+    mo_energy: EFT
+    mo_coeff: EFT
     converged: bool
 
 
-class SCFConverger[FockT: FockLike](Protocol):
+class SCFConverger[FockT: FockLike, EffFockT: FockLike](Protocol):
     def reset(self) -> None: ...
 
     def step(
         self,
-        method: SCFMethod[FockT, Any],
+        method: SCFMethod[FockT, EffFockT],
         fock: FockT,
         den: FockT,
         s: NDArrayf64,
         x: NDArrayf64,
         cycle: int,
         tab: Tabulator,
-    ) -> SCFState[FockT]: ...
+    ) -> SCFState[FockT, EffFockT]: ...

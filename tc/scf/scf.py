@@ -17,14 +17,14 @@ logger = logging.getLogger(__name__)
 
 
 @define
-class SCF[FockT: FockLike]:
+class SCF[FockT: FockLike, EffFockT: FockLike]:
     """Framework for self-consistent field methods."""
 
     mol: System
     basis: str
-    method: SCFMethod[FockT, Any]
+    method: SCFMethod[FockT, EffFockT]
     external_methods: list[Any] = Factory(list)
-    converger: SCFConverger[FockT] = Factory(DIIS)
+    converger: SCFConverger[FockT, EffFockT] = Factory(DIIS)
     guess_fn: GuessFn[FockT] | None = None
     intopts: IntOptions = Factory(IntOptions)
     max_iter: int = 100
@@ -39,12 +39,12 @@ class SCF[FockT: FockLike]:
             self._hooks.register(em)
         self._hooks.register(self.converger)
 
-    def run(self) -> SCFResult[FockT]:
+    def run(self) -> SCFResult[FockT, EffFockT]:
         with self.session() as session:
             return session.r
 
     @contextmanager
-    def session(self) -> Iterator[SCFSession[FockT]]:
+    def session(self) -> Iterator[SCFSession[FockT, EffFockT]]:
         guess_fn = self.guess_fn or default_guess
         guess = guess_fn(self.mol, self.basis, self.method)
         with use_integral(
@@ -54,7 +54,7 @@ class SCF[FockT: FockLike]:
                 self.mol, self.method, self.intw, self._hooks, lambda: self._run(guess)
             )
 
-    def _run(self, guess: FockT | None = None) -> SCFResult[FockT]:
+    def _run(self, guess: FockT | None = None) -> SCFResult[FockT, EffFockT]:
         tab = Tabulator()
         tab.add_field(
             iter=("Iter", "{:5d}"),
@@ -77,7 +77,7 @@ class SCF[FockT: FockLike]:
             den = _hcore_guess(hcore, x, self.method)
         self.converger.reset()
         energy_prev = 0.0
-        r = cast(SCFResult[FockT], None)
+        r = cast(SCFResult[FockT, EffFockT], None)
         logger.info(tab.sprint_header())
         for cycle in range(1, self.max_iter + 1):
             with tab.add_timing("t"):
@@ -113,5 +113,6 @@ def _hcore_guess[FockT: FockLike](
     fock = hcore
     if not method.restricted:
         fock = (hcore, hcore)
-    den, _, _ = method.fock2density(fock, x, 0)
+    _, mo_coeff = method.diagonalize(fock, x)
+    den = method.build_density(mo_coeff, 0)
     return den

@@ -15,7 +15,7 @@ def gradient[FockT: FockLike](
     intw: IntWrapper,
     mol: System,
     method: SCFMethod[FockT, Any],
-    r: SCFResult[FockT],
+    r: SCFResult[FockT, Any],
     hooks: HookRegistry | None = None,
 ) -> NDArrayf64:
     natom = len(mol.geometry)
@@ -90,19 +90,19 @@ def get_k_params(method: SCFMethod[Any, Any]) -> KParams:
 
 
 @singledispatch
-def energy_weighted_density[FockT: FockLike](
-    method: SCFMethod[FockT, Any], r: SCFResult[FockT]
+def energy_weighted_density[FockT: FockLike, EffFockT: FockLike](
+    method: SCFMethod[FockT, EffFockT], r: SCFResult[FockT, EffFockT]
 ) -> NDArrayf64:
     raise ValueError(f"Unsupported method: {method.__class__.__name__}")
 
 
 @energy_weighted_density.register(RHFConverter)
-def _(method: RHFConverter, r: SCFResult[NDArrayf64]) -> NDArrayf64:
+def _(method: RHFConverter, r: SCFResult[NDArrayf64, NDArrayf64]) -> NDArrayf64:
     return _build_w(r.mo_coeff, r.mo_energy, method.nocc) * 2.0
 
 
 @energy_weighted_density.register(UHFConverter)
-def _(method: UHFConverter, r: SCFResult[NDArrayf64pair]) -> NDArrayf64:
+def _(method: UHFConverter, r: SCFResult[NDArrayf64pair, NDArrayf64pair]) -> NDArrayf64:
     ca, cb = r.mo_coeff
     eps_a, eps_b = r.mo_energy
     na, nb = method.nocc
@@ -110,12 +110,12 @@ def _(method: UHFConverter, r: SCFResult[NDArrayf64pair]) -> NDArrayf64:
 
 
 @energy_weighted_density.register(ROHFConverter)
-def _(method: ROHFConverter, r: SCFResult[NDArrayf64pair]) -> NDArrayf64:
-    ca, cb = r.mo_coeff
+def _(method: ROHFConverter, r: SCFResult[NDArrayf64pair, NDArrayf64]) -> NDArrayf64:
+    c = r.mo_coeff
     fa, fb = r.fock
     ndocc, nopen = method.nocc
     na, nb = ndocc + nopen, ndocc
-    return _build_w_fock(ca, fa, na) + _build_w_fock(cb, fb, nb)
+    return _build_w_fock(c, fa, na) + _build_w_fock(c, fb, nb)
 
 
 def _build_w(c: NDArrayf64, eps: NDArrayf64, nocc: int) -> NDArrayf64:

@@ -31,13 +31,12 @@ class FockConverter[FockT: FockLike, EffFockT: FockLike](Protocol):
         """Build effective Fock matrix."""
         ...
 
-    def fock2density(
-        self,
-        fock: EffFockT,
-        x: NDArrayf64,
-        cycle: int,
-    ) -> tuple[FockT, FockT, FockT]:
-        """Diagonalize Fock and build new density. Returns (density, mo_energy, mo_coeff)."""
+    def diagonalize(self, fock: EffFockT, x: NDArrayf64) -> tuple[EffFockT, EffFockT]:
+        """Diagonalize Fock matrix and return (mo_energy, mo_coeff)."""
+        ...
+
+    def build_density(self, mo_coeff: EffFockT, cycle: int) -> FockT:
+        """Build new density from MO coefficients."""
         ...
 
 
@@ -76,10 +75,10 @@ type GuessFn[FockT: FockLike] = Callable[
 
 
 @define(frozen=True)
-class SCFResult[FT: FockLike]:
+class SCFResult[FT: FockLike, EFT: FockLike]:
     energy: float
     fock: FT
     den: FT
-    mo_energy: FT
-    mo_coeff: FT
+    mo_energy: EFT
+    mo_coeff: EFT
     converged: bool = False
