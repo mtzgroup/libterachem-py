@@ -53,7 +53,10 @@ class Tabulator:
 
     def sprint(self) -> str:
         s = "  ".join(
-            self.fields[name].format.format(self.values[name]) for name in self.order
+            self.fields[name].format.format(self.values[name])
+            if name in self.values
+            else f"{'n/a':>{self.fields[name].width}}"
+            for name in self.order
         )
         self.values.clear()
         return s
