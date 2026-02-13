@@ -2,10 +2,11 @@ from terachem.types.cibox import ActiveSpaceInfo, CIBoxOptions, DavidsonOptions
 import numpy as np
 
 from .context import cibox
+from .integral import IntWrapper
 from .typing import NDArrayf64
 
 from contextlib import contextmanager
-from typing import Generator, Protocol, Callable
+from typing import Generator
 
 __all__ = [
     "cibox",
@@ -54,41 +55,26 @@ def declare_davidson_options(
     opts.dav_opt = dav_opt
 
 
-class JKBuilder(Protocol):
-    j_fock_gen: Callable[
-        [float, float, float, float, float, NDArrayf64, NDArrayf64], None
-    ]
-    k_fock_sym: Callable[
-        [float, float, float, float, float, NDArrayf64, NDArrayf64], None
-    ]
-
-
 def build_integrals(
-    intbox: JKBuilder,
+    intw: IntWrapper,
     asp: ActiveSpaceInfo,
     C_mo: NDArrayf64,
     hcore: NDArrayf64,
     e_nuc: float,
-    thresp: float = 0.0,
-    thredp: float = 0.0,
 ) -> tuple[NDArrayf64, float, NDArrayf64]:
     n_closed, n_active = asp.num_closed_orbitals, asp.num_active_orbitals
-    h_frz, e_core = compute_h_frz_and_e_core(
-        intbox, C_mo, hcore, n_closed, thresp, thredp
-    )
+    h_frz, e_core = compute_h_frz_and_e_core(intw, C_mo, hcore, n_closed)
     e_core += e_nuc
     C_act = C_mo[:, n_closed : n_closed + n_active]
-    v_tuvw = compute_v_tuvw(intbox, C_act, thresp, thredp)
+    v_tuvw = compute_v_tuvw(intw, C_act)
     return h_frz, e_core, v_tuvw
 
 
 def compute_h_frz_and_e_core(
-    intbox: JKBuilder,
+    intw: IntWrapper,
     C_mo: NDArrayf64,
     hcore_ao: NDArrayf64,
     num_closed: int,
-    thresp: float = 0.0,
-    thredp: float = 0.0,
     symmetrize: bool = True,
 ) -> tuple[NDArrayf64, float]:
     """
@@ -121,8 +107,8 @@ def compute_h_frz_and_e_core(
 
     # Two-electron contribution from frozen core in AO basis: F_core = J(D) - 0.5 K(D)
     F_core_ao = np.zeros((nao, nao), dtype=np.float64)
-    intbox.j_fock_gen(thresp, thredp, 1.0, 0.0, 0.0, D, F_core_ao)
-    intbox.k_fock_sym(thresp, thredp, -0.5, 0.0, 0.0, D, F_core_ao)
+    intw.j_fock(D, F_core_ao, 1.0)
+    intw.k_fock(D, F_core_ao, -0.5, symmetric_density=True)
 
     # Transform to MO basis: X_MO = C^T X_AO C
     CT = C_mo.T
@@ -146,10 +132,8 @@ def compute_h_frz_and_e_core(
 
 
 def compute_v_tuvw(
-    intbox: JKBuilder,
+    intw: IntWrapper,
     C_active: NDArrayf64,
-    thresp: float = 0.0,
-    thredp: float = 0.0,
     symmetrize: bool = True,
 ) -> NDArrayf64:
     """
@@ -190,7 +174,7 @@ def compute_v_tuvw(
             # Zero and build J(D)
             np.multiply.outer(ct, cu, out=D)
             J.fill(0.0)
-            intbox.j_fock_gen(thresp, thredp, 1.0, 0.0, 0.0, D, J)
+            intw.j_fock(D, J, 1.0)
 
             block = CT @ J @ C_active
 

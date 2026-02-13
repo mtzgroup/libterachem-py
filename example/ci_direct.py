@@ -2,7 +2,7 @@
 Direct CI, adapted from tests/tests/CIBox/naphthalene_FP64
 """
 
-from terachem import intbox, cibox
+from terachem import cibox
 from terachem_util import use, gpubox
 from terachem_util.integral import IntOptions, use_integral
 from tc.scf.hf import RHFBuilder
@@ -82,9 +82,7 @@ with use(gpubox([0])), use_integral(mol, basis, opts=intopts) as intw:
     fock, _ = RHFBuilder().build_fock(intw, den, hcore, return_energy=False)
 
     evals, c_mo = diagonalize_fock(fock, x)
-    h_frz, e_core, v_tuvw = build_integrals(
-        intbox, active_space, c_mo, hcore, e_nuc, thresp, thredp
-    )
+    h_frz, e_core, v_tuvw = build_integrals(intw, active_space, c_mo, hcore, e_nuc)
 
     with use(
         _cibox(
