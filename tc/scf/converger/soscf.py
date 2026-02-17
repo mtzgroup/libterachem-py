@@ -37,7 +37,7 @@ class SOSCF[FockT: FockLike, EffFockT: FockLike]:
     def _hook_scf_prerun(self, tab: Tabulator) -> None:
         tab.add_field(max_grad=("Max grad", "{:13.10f}"), after="iter")
         if self.diis is not None:
-            tab.add_field(drms=("DIIS error", "{:13.10f}"), after="max_grad")
+            tab.add_field(dmax=("DIIS error", "{:13.10f}"), after="max_grad")
         if self.timing:
             tab.add_field(
                 t_soscf=("SOSCF", "{:5.2f}"), t_diag=("Diag", "{:5.2f}"), after="t"

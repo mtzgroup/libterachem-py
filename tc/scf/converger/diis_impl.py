@@ -59,7 +59,7 @@ class DIIS[FT: FockLike]:
         self.fock_history[p, :] = self._flatten(focks)
         self.error_history[p, :] = self._flatten(errors)
 
-    def get_latest_drms(self):
+    def get_latest_dmax(self):
         # max_j |err_p,alpha,j| + |err_p,beta,j|
         err = self.error_history[self.iteration % self.max_vec, :]
         nao2 = self.nao * self.nao

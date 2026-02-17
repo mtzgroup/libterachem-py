@@ -21,7 +21,7 @@ class DIIS[FockT: FockLike, EffFockT: FockLike]:
         self.diis = DIISImpl(max_vec=self.max_vec)
 
     def _hook_scf_prerun(self, tab: Tabulator) -> None:
-        tab.add_field(drms=("DIIS error", "{:13.10f}"), after="iter")
+        tab.add_field(dmax=("DIIS error", "{:13.10f}"), after="iter")
         if self.timing:
             tab.add_field(
                 t_diis=("DIIS", "{:5.2f}"), t_diag=("Diag", "{:5.2f}"), after="t"
@@ -44,19 +44,19 @@ class DIIS[FockT: FockLike, EffFockT: FockLike]:
             error = compute_error(method, fock, den, s, x)
             fock_d = method.effective_fock(fock, s, x, cycle)
             self.diis.add_iteration(fock_d, error)
-            drms = self.diis.get_latest_drms()
+            dmax = self.diis.get_latest_dmax()
             fock_p = self.diis.extrapolate_fock()
 
         with tab.add_timing("t_diag"):
             eps, mo_coeff = method.diagonalize(fock_p, x)
             den_p = method.build_density(mo_coeff, cycle)
 
-        tab.add_value(drms=drms)
+        tab.add_value(dmax=dmax)
         return SCFState(
             den=den_p,
             mo_energy=eps,
             mo_coeff=mo_coeff,
-            converged=drms < self.conv_thre,
+            converged=dmax < self.conv_thre,
         )
 
 
