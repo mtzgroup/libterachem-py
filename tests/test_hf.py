@@ -3,6 +3,7 @@ from tc.scf.hf import rhf, uhf, rohf
 from tc.scf.converger import DIIS
 from tc.scf.protocol import SCFMethod
 from terachem_util.system import System
+from terachem_util.integral import IntOptions
 
 from typing import Callable
 
@@ -110,7 +111,9 @@ def test_diis_hf(
     charge, mult = charge_mult
     mol = System.from_str(system).with_(charge=charge, spinmult=mult)
     method = method_factory(mol)
-    scf = SCF(mol, converger=DIIS(), method=method, **scf_opts)
+    scf = SCF(
+        mol, converger=DIIS(), method=method, intopts=IntOptions().double(), **scf_opts
+    )
 
     with scf.session() as s:
         assert s.r.converged

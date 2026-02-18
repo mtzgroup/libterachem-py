@@ -86,7 +86,7 @@ def atomic_uhf_density(
         net_charge=charge,
         multiplicity=spin,
     )
-    intopts = IntOptions(thresp=0.0, thredp=0.0)
+    intopts = IntOptions().double()
     scf = SCF(
         atom_mol,
         basis=basis,

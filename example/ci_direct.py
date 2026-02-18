@@ -46,7 +46,6 @@ mol = System.from_str("""
 """)
 
 basis = "6-31gss"
-thresp, thredp = 0.0, 0.0  # double precision
 active_space = ActiveSpaceInfo(
     num_active_orbitals=10,
     num_closed_orbitals=29,
@@ -71,7 +70,7 @@ def load_c0_to_density(c0_file):
     return build_density(c0, nocc)
 
 
-intopts = IntOptions(thresp=thresp, thredp=thredp)
+intopts = IntOptions().double()
 with use(gpubox([0])), use_integral(mol, basis, opts=intopts) as intw:
     hcore = intw.build_hcore()
     e_nuc = intw.nn_repulsion()

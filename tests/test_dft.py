@@ -3,6 +3,7 @@ from tc.scf.dft import rks, uks, roks, functional
 from tc.scf.converger import DIIS
 from tc.guess import hcore_guess
 from terachem_util.system import System
+from terachem_util.integral import IntOptions
 
 import pytest
 import numpy as np
@@ -84,7 +85,9 @@ def test_dft(
     mol = System.from_str(system).with_(charge=charge, spinmult=mult)
     method_factory, name = method_params
     method = method_factory(mol, *functional(name))
-    scf = SCF(mol, converger=DIIS(), method=method, **scf_opts)
+    scf = SCF(
+        mol, converger=DIIS(), method=method, intopts=IntOptions().double(), **scf_opts
+    )
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", category=LinAlgWarning)

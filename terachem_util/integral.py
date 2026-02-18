@@ -5,25 +5,43 @@ from .classical import nn_repulsion, nn_repulsion_grad
 from .context import use
 from .typing import NDArrayf64
 
-from attrs import define
+from attrs import define, Factory, evolve
 import numpy as np
 
 from contextlib import contextmanager, ExitStack
 from logging import getLogger
-from typing import Iterator, Protocol, Callable
+from typing import Iterator, Protocol, Callable, Self
 
 logger = getLogger(__name__)
 
 
+def thre_all_or(default: float, *, scale: float = 1.0):
+    return Factory(
+        lambda self: (
+            min(self.thre_all * scale, default)
+            if self.thre_all is not None
+            else default
+        ),
+        takes_self=True,
+    )
+
+
 @define
 class IntOptions:
-    pq_thre: float = 1e-15
-    thresp: float = 0.0
-    thredp: float = 0.0
-    thre_oe: float = 1e-12
-    thre_jk_grad: float = 1e-11
+    thre_all: float | None = None
+    pq_thre: float = thre_all_or(1e-15, scale=0.01)
+    w_thre: float = thre_all_or(1e-11)
+    thre_oe: float = thre_all_or(1e-12, scale=0.1)
+    thre_j: float = thre_all_or(1e-11)
+    thre_k: float = thre_all_or(1e-11)
+    thre_xc: float = thre_all_or(1e-11)  # known as B_THRE in TeraChem
+    thre_jk_grad: float = thre_all_or(1e-11)
+    thre_spdp: float = 1e-5
     omega: float | None = None
     grid_type: int = 1
+
+    def double(self) -> Self:
+        return evolve(self, thre_spdp=min(self.thre_j, self.thre_k))
 
 
 class IntWrapper(Protocol):
@@ -155,7 +173,7 @@ def use_integral(
     bi = BasisInfo.from_basis_file(basis, system.atm_names)
     with ExitStack() as stack:
         if dft:
-            stack.enter_context(use_dft(system, bi, opts.grid_type))
+            stack.enter_context(use_dft(system, bi, opts.grid_type, opts.w_thre))
         if isinstance(system, PeriodicSystem):
             stack.enter_context(use_periodicbox(system, bi, opts.pq_thre, opts.omega))
             yield PeriodicIntegralWrapper(opts, system, bi)
@@ -193,12 +211,14 @@ def use_periodicbox(
 
 
 @contextmanager
-def use_dft(system: System, bi: BasisInfo, grid_type: int) -> Iterator[None]:
+def use_dft(
+    system: System, bi: BasisInfo, grid_type: int, w_thre: float
+) -> Iterator[None]:
     from terachem import gridbox, dftbox
     from .dft import setup_grid
 
     with use(gridbox, dftbox):
-        setup_grid(system, bi.shells_by_angmom, grid_type)
+        setup_grid(system, bi.shells_by_angmom, grid_type, w_thre)
         yield
 
 
@@ -316,7 +336,7 @@ class IntegralWrapper:
         fr, lr = scale_full_range, scale_long_range
         omega = self.opts.omega if self.opts.omega is not None and not omega else omega
         intbox.j_fock_gen(
-            self.opts.thresp, self.opts.thredp, fr, lr, omega, density, fock
+            self.opts.thre_j, self.opts.thre_spdp, fr, lr, omega, density, fock
         )
 
     def j_grad(
@@ -331,7 +351,7 @@ class IntegralWrapper:
         from terachem import intbox
 
         fr, lr = scale_full_range, scale_long_range
-        thresp, thredp = self.opts.thre_jk_grad, 0.01 * self.opts.thredp
+        thresp, thredp = self.opts.thre_jk_grad, 0.01 * self.opts.thre_spdp
         omega = self.opts.omega if self.opts.omega is not None and not omega else omega
         _tc_j_grad(
             fr,
@@ -357,7 +377,7 @@ class IntegralWrapper:
         fr, lr = scale_full_range, scale_long_range
         omega = self.opts.omega if self.opts.omega is not None and not omega else omega
         (intbox.k_fock_sym if symmetric_density else intbox.k_fock_gen)(
-            self.opts.thresp, self.opts.thredp, fr, lr, omega, density, fock
+            self.opts.thre_k, self.opts.thre_spdp, fr, lr, omega, density, fock
         )
 
     def k_grad(
@@ -374,7 +394,7 @@ class IntegralWrapper:
 
         p1, p2 = density_left, density_right
         fr, lr = scale_full_range, scale_long_range
-        thresp, thredp = self.opts.thre_jk_grad, 0.1 * self.opts.thredp
+        thresp, thredp = self.opts.thre_jk_grad, 0.1 * self.opts.thre_spdp
         omega = self.opts.omega if self.opts.omega is not None and not omega else omega
         _g = np.zeros_like(grad)
         if p1 is p2:
@@ -389,7 +409,7 @@ class IntegralWrapper:
         from terachem import dftbox
 
         return dftbox.xc_fock_ground_state(
-            self.opts.thresp, self.opts.thredp, density, fock, False
+            self.opts.thre_xc, self.opts.thre_spdp, density, fock, False
         )
 
     def uxc_fock(
@@ -404,14 +424,14 @@ class IntegralWrapper:
         da, db = density_a, density_b
         fa, fb = fock_a, fock_b
         return dftbox.uxc_fock_ground_state(
-            self.opts.thresp, self.opts.thredp, da, db, fa, fb, False
+            self.opts.thre_xc, self.opts.thre_spdp, da, db, fa, fb, False
         )
 
     def xc_grad(self, density: NDArrayf64, grad: NDArrayf64) -> None:
         from terachem import dftbox
 
         dftbox.xc_grad_ground_state(
-            self.opts.thresp, self.opts.thredp, density, grad, False
+            self.opts.thre_xc, self.opts.thre_spdp, density, grad, False
         )
 
     def uxc_grad(
@@ -424,7 +444,7 @@ class IntegralWrapper:
 
         da, db = density_a, density_b
         dftbox.uxc_grad_ground_state(
-            self.opts.thresp, self.opts.thredp, da, db, grad, False
+            self.opts.thre_xc, self.opts.thre_spdp, da, db, grad, False
         )
 
 
@@ -550,7 +570,7 @@ class PeriodicIntegralWrapper:
         fr, lr = scale_full_range, scale_long_range
         self._warn_omega(omega)
         periodicbox.j_fock_gen(
-            self.opts.thresp, self.opts.thredp, fr, lr, density, fock
+            self.opts.thre_j, self.opts.thre_spdp, fr, lr, density, fock
         )
 
     def j_grad(
@@ -565,7 +585,7 @@ class PeriodicIntegralWrapper:
         from terachem import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
-        thresp, thredp = self.opts.thre_jk_grad, 0.01 * self.opts.thredp
+        thresp, thredp = self.opts.thre_jk_grad, 0.01 * self.opts.thre_spdp
         self._warn_omega(omega)
         _tc_j_grad(
             fr,
@@ -589,10 +609,9 @@ class PeriodicIntegralWrapper:
         from terachem import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
+        thresp, thredp = self.opts.thre_k, self.opts.thre_spdp
         self._warn_omega(omega)
-        periodicbox.k_fock_gen(
-            self.opts.thresp, self.opts.thredp, fr, lr, density, symmetric_density, fock
-        )
+        periodicbox.k_fock_gen(thresp, thredp, fr, lr, density, symmetric_density, fock)
 
     def k_grad(
         self,
@@ -608,7 +627,7 @@ class PeriodicIntegralWrapper:
 
         p1, p2 = density_left, density_right
         fr, lr = scale_full_range, scale_long_range
-        thresp, thredp = self.opts.thre_jk_grad, 0.1 * self.opts.thredp
+        thresp, thredp = self.opts.thre_jk_grad, 0.1 * self.opts.thre_spdp
         self._warn_omega(omega)
         _g = np.zeros_like(grad)
         sym = symmetric and p1 is p2
@@ -620,7 +639,7 @@ class PeriodicIntegralWrapper:
         from terachem import dftbox
 
         return dftbox.xc_fock_ground_state(
-            self.opts.thresp, self.opts.thredp, density, fock, True
+            self.opts.thre_xc, self.opts.thre_spdp, density, fock, True
         )
 
     def uxc_fock(
@@ -635,14 +654,14 @@ class PeriodicIntegralWrapper:
         da, db = density_a, density_b
         fa, fb = fock_a, fock_b
         return dftbox.uxc_fock_ground_state(
-            self.opts.thresp, self.opts.thredp, da, db, fa, fb, True
+            self.opts.thre_xc, self.opts.thre_spdp, da, db, fa, fb, True
         )
 
     def xc_grad(self, density: NDArrayf64, grad: NDArrayf64) -> None:
         from terachem import dftbox
 
         dftbox.xc_grad_ground_state(
-            self.opts.thresp, self.opts.thredp, density, grad, True
+            self.opts.thre_xc, self.opts.thre_spdp, density, grad, True
         )
 
     def uxc_grad(
@@ -655,7 +674,7 @@ class PeriodicIntegralWrapper:
 
         da, db = density_a, density_b
         dftbox.uxc_grad_ground_state(
-            self.opts.thresp, self.opts.thredp, da, db, grad, True
+            self.opts.thre_xc, self.opts.thre_spdp, da, db, grad, True
         )
 
     @staticmethod

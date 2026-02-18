@@ -2,6 +2,7 @@ from tc.qmmm import PointCharge
 from tc.scf.scf import SCF
 from tc.scf.hf import rhf
 from terachem_util.system import System
+from terachem_util.integral import IntOptions
 
 import pytest
 import numpy as np
@@ -60,7 +61,13 @@ def test_pointcharge(
     mol = System.from_str(system).with_(charge=charge, spinmult=mult)
     method = rhf(mol)
     pc = PointCharge.from_str(system_mm)
-    scf = SCF(mol, method=method, external_methods=[pc], **scf_opts)
+    scf = SCF(
+        mol,
+        method=method,
+        external_methods=[pc],
+        intopts=IntOptions().double(),
+        **scf_opts,
+    )
 
     with scf.session() as s:
         assert s.r.converged
