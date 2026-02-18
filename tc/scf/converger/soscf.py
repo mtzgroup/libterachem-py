@@ -26,6 +26,7 @@ class SOSCF[FockT: FockLike, EffFockT: FockLike]:
 
     bfgs: BFGS = field(init=False)
     mo_prev: tuple[EffFockT, EffFockT] | None = field(init=False)
+    _diis_enabled: bool = field(init=False)
     diis: DIIS[FockT, EffFockT] | None = Factory(DIIS)
     diis_switch_thre: float = 0.1
     "switch from DIIS to SOSCF when max grad < this threshold"
@@ -46,6 +47,7 @@ class SOSCF[FockT: FockLike, EffFockT: FockLike]:
     def reset(self) -> None:
         self.bfgs = BFGS()
         self.mo_prev = None
+        self._diis_enabled = self.diis is not None
         if self.diis is not None:
             self.diis.reset()
 
@@ -76,14 +78,14 @@ class SOSCF[FockT: FockLike, EffFockT: FockLike]:
             grad = compute_gradient(method, fock_d, mo_coeff_prev)
             max_grad = float(np.max(np.abs(grad)))
             tab.add_value(max_grad=max_grad)
-        if self.diis is not None and (
+        if self._diis_enabled and (
             cycle <= self.diis_switch_miniter or max_grad > self.diis_switch_thre
         ):
-            # DIIS early exit
+            assert self.diis is not None
             r = self.diis.step(method, fock, den, s, x, cycle, tab)
             self.mo_prev = (r.mo_energy, r.mo_coeff)
             return r
-        self.diis = None  # never switch back
+        self._diis_enabled = False  # never switch back
         with tab.add_timing("t_soscf"):
             hess = compute_hessian(method, eps_prev)
             kappa = self.bfgs.update(grad, hess)
