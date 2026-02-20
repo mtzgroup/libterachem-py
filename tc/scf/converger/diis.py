@@ -1,5 +1,5 @@
 from .diis_impl import DIIS as DIISImpl
-from .protocol import SCFState
+from .protocol import ConvergerResult, SCFContext
 from ..util import Tabulator
 from ..hf import RHFConverter, UHFConverter, ROHFConverter
 from ..protocol import SCFMethod
@@ -32,14 +32,14 @@ class DIIS[FockT: FockLike, EffFockT: FockLike]:
 
     def step(
         self,
-        method: SCFMethod[FockT, EffFockT],
+        ctx: SCFContext[FockT, EffFockT],
         fock: FockT,
+        energy: float,
         den: FockT,
-        s: NDArrayf64,
-        x: NDArrayf64,
         cycle: int,
         tab: Tabulator,
-    ) -> SCFState[FockT, EffFockT]:
+    ) -> ConvergerResult[FockT, EffFockT]:
+        method, s, x = ctx
         with tab.add_timing("t_diis"):
             error = compute_error(method, fock, den, s, x)
             fock_d = method.effective_fock(fock, s, x, cycle)
@@ -52,7 +52,7 @@ class DIIS[FockT: FockLike, EffFockT: FockLike]:
             den_p = method.build_density(mo_coeff, cycle)
 
         tab.add_value(dmax=dmax)
-        return SCFState(
+        return ConvergerResult(
             den=den_p,
             mo_energy=eps,
             mo_coeff=mo_coeff,

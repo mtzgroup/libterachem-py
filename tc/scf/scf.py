@@ -1,4 +1,4 @@
-from .protocol import SCFMethod, is_dft, GuessFn, SCFResult
+from .protocol import SCFMethod, is_dft, GuessFn, SCFResult, SCFContext
 from .hook import HookRegistry, Ref
 from .converger import SCFConverger, DIIS
 from .session import SCFSession
@@ -76,6 +76,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         if den is None:
             den = _hcore_guess(hcore, x, self.method)
         self.converger.reset()
+        ctx = SCFContext(method=self.method, s=s, x=x)
         energy_prev = 0.0
         r = cast(SCFResult[FockT, EffFockT], None)
         logger.info(tab.sprint_header())
@@ -83,7 +84,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
             with tab.add_timing("t"):
                 fock, energy = self.method.build_fock(self.intw, den, hcore)
                 energy += e_nuc
-                cr = self.converger.step(self.method, fock, den, s, x, cycle, tab)
+                cr = self.converger.step(ctx, fock, energy, den, cycle, tab)
             r = SCFResult(energy=energy, fock=fock, **asdict(cr))
             tab.add_value(iter=cycle, de=energy - energy_prev, e=energy)
             logger.info(tab.sprint())
