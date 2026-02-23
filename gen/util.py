@@ -15,15 +15,19 @@ TYPE_CPP2PY = {
     "size_t": "int",
     "int*": "NDArray[np.int32]",
     "bool": "bool",
+    "char*": "str",
     "char* const*": "list[str]",
     "PeriodicParameter": "PeriodicParameter",
     "CiBox::ActiveSpaceInfo": "ActiveSpaceInfo",
     "CiBox::CiBoxOptions": "CIBoxOptions",
+    "THCFitBox::THCFitBoxParams*": "THCFitBoxParams",
 }
 
 TYPE_EXTRA = {
     "PeriodicBox": "from .types.periodicbox import PeriodicParameter",
     "CIBox": "from .types.cibox import ActiveSpaceInfo, CIBoxOptions",
+    # "THCFitBox": "from .types.thcfitbox import THCFitBoxParams, THCFitBoxMethod, THCFitBoxGridPruneMode",
+    "THCFitBox": "from .types.thcfitbox import THCFitBoxParams",
 }
 
 
