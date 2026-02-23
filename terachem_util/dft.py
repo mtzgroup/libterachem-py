@@ -1,13 +1,10 @@
 from terachem import dftbox, gridbox
 
+from .grid import build_dft_grid
 from .system import System, PeriodicSystem
-from .data import atomic_row, atomic_radius
-from .units import Bohr
 from .typing import NDArrayf64
 
 import numpy as np
-
-from itertools import chain
 import logging
 
 logger = logging.getLogger(__name__)
@@ -19,30 +16,15 @@ def setup_grid(
     grid_type: int = 1,
     w_thre: float = 1e-15,
 ) -> None:
-    natoms = len(mol.atm_names)
-    atom_xyz = mol.geometry
-    atom_radius = np.array(atomic_radius[mol.atm_names]) / Bohr
-    min_exps = np.full(natoms, np.inf)
-    for i, alpha, _ in chain.from_iterable(shells_by_angmom):
-        min_exps[i] = min(min_exps[i], np.min(alpha))
-
-    n_points = gridbox.generate_molecular_grid_points(
-        natoms=natoms,
-        atom_xyz=atom_xyz,
-        atom_radius=atom_radius,
-        rows=np.array(atomic_row[mol.atm_names]),
-        min_exps=min_exps,
+    grid = build_dft_grid(
+        mol=mol,
+        shells_by_angmom=shells_by_angmom,
         grid_type=grid_type,
-        pruning=True,
-        precision=1,
         w_thre=w_thre,
     )
-    logger.info(f"DFT grid points: {n_points} ({n_points // natoms} points/atom)")
-
-    point_xyz = np.empty((n_points, 3))
-    w_fixed = np.empty(n_points)
-    cntr = np.empty(n_points, dtype=np.int32)
-    gridbox.get_grid_points(point_xyz, w_fixed, cntr)
+    logger.info(
+        f"DFT grid points: {grid.n_points} ({grid.n_points // grid.natoms} points/atom)"
+    )
 
     if isinstance(mol, PeriodicSystem):
         from terachem import periodicbox
@@ -51,7 +33,13 @@ def setup_grid(
     else:
         init_molecular_grid = gridbox.init_molecular_grid
     init_molecular_grid(
-        n_points, point_xyz, w_fixed, cntr, natoms, atom_xyz, atom_radius
+        grid.n_points,
+        grid.point_xyz,
+        grid.w_fixed,
+        grid.centers,
+        grid.natoms,
+        grid.atom_xyz,
+        grid.atom_radius,
     )
 
 
