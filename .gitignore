@@ -1,8 +1,10 @@
 /src/*
 !/src/util.hpp
+!/src/types/
 
 /terachem/*
 !/terachem/__init__.pyi
+!/terachem/types/
 
 __pycache__/
 .*cache/
