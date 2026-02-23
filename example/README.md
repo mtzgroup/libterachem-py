@@ -5,3 +5,4 @@ See also [`../tests`](../tests) for more examples.
 - [`scf_rhf_fixpoint.py`](scf_rhf_fixpoint.py): Fixed-point RHF SCF
 - [`scf_periodic_rhf_fixpoint.py`](scf_periodic_rhf_fixpoint.py): Fixed-point Periodic RHF SCF
 - [`ci_direct.py`](ci_direct.py): Direct CI
+- [`thc_custom_grid.py`](thc_custom_grid.py): Custom-grid THC X/Z example
