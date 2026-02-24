@@ -38,7 +38,7 @@ class DIIS[FockT: FockLike, EffFockT: FockLike]:
         den: FockT,
         cycle: int,
         tab: Tabulator,
-    ) -> ConvergerResult[FockT, EffFockT]:
+    ) -> ConvergerResult[EffFockT]:
         method, s, x = ctx
         with tab.add_timing("t_diis"):
             error = compute_error(method, fock, den, s, x)
@@ -49,11 +49,9 @@ class DIIS[FockT: FockLike, EffFockT: FockLike]:
 
         with tab.add_timing("t_diag"):
             eps, mo_coeff = method.diagonalize(fock_p, x)
-            den_p = method.build_density(mo_coeff, cycle)
 
         tab.add_value(dmax=dmax)
         return ConvergerResult(
-            den=den_p,
             mo_energy=eps,
             mo_coeff=mo_coeff,
             converged=dmax < self.conv_thre,

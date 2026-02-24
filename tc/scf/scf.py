@@ -87,7 +87,8 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
                 fock, energy = self.method.build_fock(self.intw, den, pre.hcore)
                 energy += pre.e_nuc
                 cr = self.converger.step(ctx, fock, energy, den, cycle, tab)
-            r = SCFResult(energy=energy, fock=fock, **asdict(cr))
+                den_p = self.method.build_density(cr.mo_coeff, cycle)
+            r = SCFResult(energy=energy, fock=fock, den=den_p, **asdict(cr))
             tab.add_value(iter=cycle, de=energy - energy_prev, e=energy)
             logger.info(tab.sprint())
             if r.converged:

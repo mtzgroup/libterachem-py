@@ -60,7 +60,7 @@ class SOSCF[FockT: FockLike, EffFockT: FockLike]:
         den: FockT,
         cycle: int,
         tab: Tabulator,
-    ) -> ConvergerResult[FockT, EffFockT]:
+    ) -> ConvergerResult[EffFockT]:
         method, s, x = ctx
         fock_d = method.effective_fock(fock, s, x, cycle)
 
@@ -68,11 +68,8 @@ class SOSCF[FockT: FockLike, EffFockT: FockLike]:
             # First cycle: no previous MO, do standard diagonalization
             with tab.add_timing("t_diag"):
                 eps, mo_coeff = method.diagonalize(fock_d, x)
-                den_p = method.build_density(mo_coeff, cycle)
             self.mo_prev = (eps, mo_coeff)
-            return ConvergerResult(
-                den=den_p, mo_energy=eps, mo_coeff=mo_coeff, converged=False
-            )
+            return ConvergerResult(mo_energy=eps, mo_coeff=mo_coeff, converged=False)
 
         eps_prev, mo_coeff_prev = self.mo_prev
         with tab.add_timing("t_soscf"):
@@ -94,11 +91,9 @@ class SOSCF[FockT: FockLike, EffFockT: FockLike]:
 
         with tab.add_timing("t_diag"):
             eps, _ = method.diagonalize(fock_d, x)
-            den_p = method.build_density(mo_coeff, cycle)
 
         self.mo_prev = (eps, mo_coeff)
         return ConvergerResult(
-            den=den_p,
             mo_energy=eps,
             mo_coeff=mo_coeff,
             converged=max_grad < self.conv_thre,

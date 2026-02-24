@@ -8,8 +8,7 @@ from typing import Protocol
 
 
 @define(frozen=True)
-class ConvergerResult[FT: FockLike, EFT: FockLike]:
-    den: FT
+class ConvergerResult[EFT: FockLike]:
     mo_energy: EFT
     mo_coeff: EFT
     converged: bool
@@ -26,4 +25,4 @@ class SCFConverger[FockT: FockLike, EffFockT: FockLike](Protocol):
         den: FockT,
         cycle: int,
         tab: Tabulator,
-    ) -> ConvergerResult[FockT, EffFockT]: ...
+    ) -> ConvergerResult[EffFockT]: ...
