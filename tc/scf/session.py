@@ -1,5 +1,5 @@
 from .hook import HookRegistry
-from .protocol import SCFResult, SCFMethod
+from .protocol import SCFResult, SCFMethod, PreSCFData
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import FockLike, NDArrayf64
@@ -16,16 +16,24 @@ class SCFSession[FockT: FockLike, EffFockT: FockLike]:
     method: SCFMethod[FockT, EffFockT]
     intw: IntWrapper
     hooks: HookRegistry
-    _run: Callable[[], SCFResult[FockT, EffFockT]]
+    _run: Callable[[], tuple[PreSCFData, SCFResult[FockT, EffFockT]]]
 
     @cached_property
-    def r(self) -> SCFResult[FockT, EffFockT]:
+    def data(self) -> tuple[PreSCFData, SCFResult[FockT, EffFockT]]:
         return self._run()
 
+    @property
+    def prescf_data(self) -> PreSCFData:
+        return self.data[0]
+
+    @property
+    def result(self) -> SCFResult[FockT, EffFockT]:
+        return self.data[1]
+
     def energy(self) -> float:
-        return self.r.energy
+        return self.result.energy
 
     def gradient(self) -> NDArrayf64:
         from .gradient import gradient
 
-        return gradient(self.intw, self.mol, self.method, self.r, self.hooks)
+        return gradient(self.intw, self.mol, self.method, self.result, self.hooks)

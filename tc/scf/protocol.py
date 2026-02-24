@@ -80,6 +80,14 @@ class SCFContext[FT: FockLike, EFT: FockLike](NamedTuple):
     x: NDArrayf64
 
 
+@define
+class PreSCFData:
+    e_nuc: float
+    hcore: NDArrayf64
+    s: NDArrayf64
+    x: NDArrayf64
+
+
 @define(frozen=True)
 class SCFResult[FT: FockLike, EFT: FockLike]:
     energy: float

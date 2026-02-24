@@ -1,5 +1,5 @@
 from .util import Tabulator
-from .protocol import SCFMethod
+from .protocol import SCFMethod, PreSCFData
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, FockLike
 
@@ -23,10 +23,7 @@ class WithHookSCFPreloop(Protocol):
     def _hook_scf_preloop(
         self,
         intw: IntWrapper,
-        e_nuc_ref: Ref[float],
-        hcore: NDArrayf64,
-        s: NDArrayf64,
-        x: NDArrayf64,
+        pre: PreSCFData,
     ) -> None: ...
 
 
@@ -62,13 +59,10 @@ class HookRegistry:
     def hook_scf_preloop(
         self,
         intw: IntWrapper,
-        e_nuc_ref: Ref[float],
-        hcore: NDArrayf64,
-        s: NDArrayf64,
-        x: NDArrayf64,
+        pre: PreSCFData,
     ) -> None:
         for hook in self._scf_preloop:
-            hook._hook_scf_preloop(intw, e_nuc_ref, hcore, s, x)
+            hook._hook_scf_preloop(intw, pre)
 
     def hook_gradient_postrun[FockT: FockLike](
         self,

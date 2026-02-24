@@ -116,6 +116,6 @@ def test_diis_hf(
     )
 
     with scf.session() as s:
-        assert s.r.converged
+        assert s.result.converged
         assert np.isclose(s.energy(), expected_energy, atol=1e-8)
         assert np.allclose(s.gradient(), expected_gradient, atol=1e-7)
