@@ -90,6 +90,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
                 den_p = self.method.build_density(cr.mo_coeff, cycle)
             r = SCFResult(energy=energy, fock=fock, den=den_p, **asdict(cr))
             tab.add_value(iter=cycle, de=energy - energy_prev, e=energy)
+            self._hooks.hook_scf_poststep(r, tab)
             logger.info(tab.sprint())
             if r.converged:
                 break
