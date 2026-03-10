@@ -16,7 +16,6 @@ from contextlib import contextmanager
 
 import numpy as np
 import pytest
-from attrs import evolve
 
 from terachem import gridbox, intbox, thcfitbox
 from terachem.types.thcfitbox import (
@@ -36,10 +35,8 @@ from terachem_util.basis import (
 PQ_THRE = 1.0e-13
 W_THRE = 1e-11  # Becke weight threshold for grid generation
 DFT_GRID_TYPE = 0  # SG-0 grid for DFT
-DFT_GRID_PRECISION = 2  # Double precision
 THC_GRID_TYPE = 0  # Radial discrete variable representation (RDVR) grid for THC
 THC_GRID_NAME = "cc-pvdz-rdvr3"  # Name of the grid file
-THC_GRID_PRECISION = 2  # Double precision
 
 MOLECULE = """
     O       99.814000000   100.835000000   101.232000000
@@ -113,9 +110,6 @@ THC_Z_CASES = dict(
 )
 # fmt: on
 
-_x_case_ids = list(THC_X_CASES)
-_z_case_ids = list(THC_Z_CASES)
-
 
 @contextmanager
 def _thc_basis_context():
@@ -129,33 +123,23 @@ def _thc_basis_context():
 
 
 def _build_thc_grid_from_dft(mol, bi):
-    """Build DFT grid and params from (mol, bi). Call inside _thc_basis_context. Returns dict (grid, params)."""
-    grid = build_dft_grid(
+    """Build DFT grid and params from (mol, bi). Returns grid."""
+    return build_dft_grid(
         mol=mol,
         shells_by_angmom=bi.shells_by_angmom,
         grid_type=DFT_GRID_TYPE,
         w_thre=W_THRE,
-        precision=DFT_GRID_PRECISION,
         preserve_order=True,
-        include_becke_weights=True,
     )
-    if grid.becke_weights is None:
-        raise RuntimeError("build_dft_grid returned no Becke weights")
-
-    w = np.power(grid.becke_weights, 0.25)
-    grid = evolve(grid, becke_weights=w)
-
-    return grid
 
 
 def _build_thc_grid_from_thc_rdvr_file(mol):
-    """Build THC grid from rdvr file and params from (mol). Call inside _thc_basis_context. Returns grid."""
+    """Build THC grid from rdvr file and params from (mol). Returns grid."""
     return build_thc_grid(
         mol=mol,
         grid_type=THC_GRID_TYPE,
         grid_name=THC_GRID_NAME,
         w_thre=W_THRE,
-        precision=THC_GRID_PRECISION,
     )
 
 
@@ -190,10 +174,13 @@ def _init_grid(prep_key: str, mol: System, bi: BasisInfo, params: THCFitBoxParam
     return n_points_pruned, bi.nao_cart
 
 
-@pytest.mark.parametrize("case_id", _x_case_ids, ids=lambda x: x)
-def test_thc_x_properties(case_id: str):
+@pytest.mark.parametrize(
+    "prep_key, ref_npoints, ref_nao, ref_x_fro",
+    THC_X_CASES.values(),
+    ids=THC_X_CASES.keys(),
+)
+def test_thc_x_properties(prep_key, ref_npoints, ref_nao, ref_x_fro):
     """X is (npoints, nao) with correct shape, finite entries, positive Frobenius norm, and matches reference values (x_fro)."""
-    prep_key, ref_npoints, ref_nao, ref_x_fro = THC_X_CASES[case_id]
     params = THCFitBoxParams()
     params.set_defaults()
     with _thc_basis_context() as (mol, bi):
@@ -204,10 +191,13 @@ def test_thc_x_properties(case_id: str):
     assert np.isclose(np.linalg.norm(x, "fro"), ref_x_fro, rtol=1e-8)
 
 
-@pytest.mark.parametrize("case_id", _z_case_ids, ids=lambda x: x)
-def test_thc_z_properties(case_id: str):
+@pytest.mark.parametrize(
+    "prep_key, z_method, ref_npoints, ref_z_fro, ref_z_trace",
+    THC_Z_CASES.values(),
+    ids=THC_Z_CASES.keys(),
+)
+def test_thc_z_properties(prep_key, z_method, ref_npoints, ref_z_fro, ref_z_trace):
     """Z is (npoints, npoints) symmetric, positive semi-definite, finite, and matches reference values (z_fro, z_trace)."""
-    prep_key, z_method, ref_npoints, ref_z_fro, ref_z_trace = THC_Z_CASES[case_id]
     params = THCFitBoxParams()
     params.set_defaults()
     params.method = z_method

@@ -16,12 +16,7 @@ def setup_grid(
     grid_type: int = 1,
     w_thre: float = 1e-15,
 ) -> None:
-    grid = build_dft_grid(
-        mol=mol,
-        shells_by_angmom=shells_by_angmom,
-        grid_type=grid_type,
-        w_thre=w_thre,
-    )
+    grid = build_dft_grid(mol, shells_by_angmom, grid_type, w_thre)
     logger.info(
         f"DFT grid points: {grid.n_points} ({grid.n_points // grid.natoms} points/atom)"
     )
@@ -29,18 +24,26 @@ def setup_grid(
     if isinstance(mol, PeriodicSystem):
         from terachem import periodicbox
 
-        init_molecular_grid = periodicbox.init_atom_centered_grid
+        periodicbox.init_atom_centered_grid(
+            grid.n_points,
+            grid.point_xyz,
+            grid.w_fixed,
+            grid.centers,
+            grid.natoms,
+            grid.atom_xyz,
+            grid.atom_radius,
+        )
     else:
-        init_molecular_grid = gridbox.init_molecular_grid
-    init_molecular_grid(
-        grid.n_points,
-        grid.point_xyz,
-        grid.w_fixed,
-        grid.centers,
-        grid.natoms,
-        grid.atom_xyz,
-        grid.atom_radius,
-    )
+        gridbox.init_molecular_grid(
+            grid.n_points,
+            grid.point_xyz,
+            grid.w_fixed,
+            grid.becke_weights,
+            grid.centers,
+            grid.natoms,
+            grid.atom_xyz,
+            grid.atom_radius,
+        )
 
 
 type FunctionalSpec = tuple[str, float] | tuple[str, float, float]
