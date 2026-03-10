@@ -4,7 +4,7 @@ from terachem_util.typing import NDArrayf64, FockLike
 
 from attrs import define
 
-from typing import Protocol
+from typing import Protocol, NamedTuple
 from typing import ClassVar, Callable, Sequence, TypeGuard, Any
 
 
@@ -72,6 +72,20 @@ def is_dft(method: SCFMethod[Any, Any]) -> TypeGuard[DFTLike]:
 type GuessFn[FockT: FockLike] = Callable[
     [System, str, SCFMethod[FockT, Any]], FockT | None
 ]
+
+
+class SCFContext[FT: FockLike, EFT: FockLike](NamedTuple):
+    method: SCFMethod[FT, EFT]
+    s: NDArrayf64
+    x: NDArrayf64
+
+
+@define
+class PreSCFData:
+    e_nuc: float
+    hcore: NDArrayf64
+    s: NDArrayf64
+    x: NDArrayf64
 
 
 @define(frozen=True)

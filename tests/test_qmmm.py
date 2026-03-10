@@ -70,7 +70,7 @@ def test_pointcharge(
     )
 
     with scf.session() as s:
-        assert s.r.converged
+        assert s.result.converged
         assert np.isclose(s.energy(), expected_energy, atol=1e-8)
         assert np.allclose(s.gradient(), expected_gradient, atol=1e-7)
         assert np.allclose(pc.mm_gradient(), expected_gradient_mm, atol=1e-7)

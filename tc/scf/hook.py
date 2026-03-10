@@ -1,5 +1,5 @@
 from .util import Tabulator
-from .protocol import SCFMethod
+from .protocol import SCFMethod, PreSCFData, SCFResult
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, FockLike
 
@@ -23,10 +23,16 @@ class WithHookSCFPreloop(Protocol):
     def _hook_scf_preloop(
         self,
         intw: IntWrapper,
-        e_nuc_ref: Ref[float],
-        hcore: NDArrayf64,
-        s: NDArrayf64,
-        x: NDArrayf64,
+        pre: PreSCFData,
+    ) -> None: ...
+
+
+@runtime_checkable
+class WithHookSCFPoststep(Protocol):
+    def _hook_scf_poststep(
+        self,
+        r: SCFResult,
+        tab: Tabulator,
     ) -> None: ...
 
 
@@ -45,6 +51,7 @@ class WithHookGradientPostrun(Protocol):
 class HookRegistry:
     _scf_prerun: list[WithHookSCFPrerun] = Factory(list)
     _scf_preloop: list[WithHookSCFPreloop] = Factory(list)
+    _scf_poststep: list[WithHookSCFPoststep] = Factory(list)
     _gradient_postrun: list[WithHookGradientPostrun] = Factory(list)
 
     def register(self, hook: Any):
@@ -52,6 +59,8 @@ class HookRegistry:
             self._scf_prerun.append(hook)
         if isinstance(hook, WithHookSCFPreloop):
             self._scf_preloop.append(hook)
+        if isinstance(hook, WithHookSCFPoststep):
+            self._scf_poststep.append(hook)
         if isinstance(hook, WithHookGradientPostrun):
             self._gradient_postrun.append(hook)
 
@@ -62,13 +71,18 @@ class HookRegistry:
     def hook_scf_preloop(
         self,
         intw: IntWrapper,
-        e_nuc_ref: Ref[float],
-        hcore: NDArrayf64,
-        s: NDArrayf64,
-        x: NDArrayf64,
+        pre: PreSCFData,
     ) -> None:
         for hook in self._scf_preloop:
-            hook._hook_scf_preloop(intw, e_nuc_ref, hcore, s, x)
+            hook._hook_scf_preloop(intw, pre)
+
+    def hook_scf_poststep(
+        self,
+        r: SCFResult,
+        tab: Tabulator,
+    ) -> None:
+        for hook in self._scf_poststep:
+            hook._hook_scf_poststep(r, tab)
 
     def hook_gradient_postrun[FockT: FockLike](
         self,

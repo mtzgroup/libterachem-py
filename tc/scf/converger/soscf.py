@@ -6,9 +6,10 @@ from .soscf_impl import (
     build_rotation_matrix,
 )
 from .diis import DIIS
-from .protocol import SCFState, SCFMethod
+from .protocol import ConvergerResult, SCFContext
 from ..util import Tabulator
 from ..hf import RHFConverter, UHFConverter, ROHFConverter
+from ..protocol import SCFMethod
 from terachem_util.typing import FockLike, NDArrayf64, NDArrayf64pair
 
 import numpy as np
@@ -53,25 +54,22 @@ class SOSCF[FockT: FockLike, EffFockT: FockLike]:
 
     def step(
         self,
-        method: SCFMethod[FockT, EffFockT],
+        ctx: SCFContext[FockT, EffFockT],
         fock: FockT,
+        energy: float,
         den: FockT,
-        s: NDArrayf64,
-        x: NDArrayf64,
         cycle: int,
         tab: Tabulator,
-    ) -> SCFState[FockT, EffFockT]:
+    ) -> ConvergerResult[EffFockT]:
+        method, s, x = ctx
         fock_d = method.effective_fock(fock, s, x, cycle)
 
         if self.mo_prev is None:
             # First cycle: no previous MO, do standard diagonalization
             with tab.add_timing("t_diag"):
                 eps, mo_coeff = method.diagonalize(fock_d, x)
-                den_p = method.build_density(mo_coeff, cycle)
             self.mo_prev = (eps, mo_coeff)
-            return SCFState(
-                den=den_p, mo_energy=eps, mo_coeff=mo_coeff, converged=False
-            )
+            return ConvergerResult(mo_energy=eps, mo_coeff=mo_coeff, converged=False)
 
         eps_prev, mo_coeff_prev = self.mo_prev
         with tab.add_timing("t_soscf"):
@@ -82,7 +80,7 @@ class SOSCF[FockT: FockLike, EffFockT: FockLike]:
             cycle <= self.diis_switch_miniter or max_grad > self.diis_switch_thre
         ):
             assert self.diis is not None
-            r = self.diis.step(method, fock, den, s, x, cycle, tab)
+            r = self.diis.step(ctx, fock, energy, den, cycle, tab)
             self.mo_prev = (r.mo_energy, r.mo_coeff)
             return r
         self._diis_enabled = False  # never switch back
@@ -93,11 +91,9 @@ class SOSCF[FockT: FockLike, EffFockT: FockLike]:
 
         with tab.add_timing("t_diag"):
             eps, _ = method.diagonalize(fock_d, x)
-            den_p = method.build_density(mo_coeff, cycle)
 
         self.mo_prev = (eps, mo_coeff)
-        return SCFState(
-            den=den_p,
+        return ConvergerResult(
             mo_energy=eps,
             mo_coeff=mo_coeff,
             converged=max_grad < self.conv_thre,

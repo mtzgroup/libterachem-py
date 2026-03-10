@@ -1,5 +1,5 @@
-from .protocol import SCFMethod, is_dft, GuessFn, SCFResult
-from .hook import HookRegistry, Ref
+from .protocol import SCFMethod, is_dft, GuessFn, SCFResult, SCFContext, PreSCFData
+from .hook import HookRegistry
 from .converger import SCFConverger, DIIS
 from .session import SCFSession
 from .util import Tabulator, time_integral
@@ -41,7 +41,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
 
     def run(self) -> SCFResult[FockT, EffFockT]:
         with self.session() as session:
-            return session.r
+            return session.result
 
     @contextmanager
     def session(self) -> Iterator[SCFSession[FockT, EffFockT]]:
@@ -54,7 +54,9 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
                 self.mol, self.method, self.intw, self._hooks, lambda: self._run(guess)
             )
 
-    def _run(self, guess: FockT | None = None) -> SCFResult[FockT, EffFockT]:
+    def _run(
+        self, guess: FockT | None = None
+    ) -> tuple[PreSCFData, SCFResult[FockT, EffFockT]]:
         tab = Tabulator()
         tab.add_field(
             iter=("Iter", "{:5d}"),
@@ -66,26 +68,29 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         if self.timing:
             self.intw = time_integral(self.intw, tab, self.method)
 
-        e_nuc_ref = Ref(self.intw.nn_repulsion())
+        e_nuc = self.intw.nn_repulsion()
         hcore = self.intw.build_hcore()
         s, x = self.intw.compute_overlap()
-        self._hooks.hook_scf_preloop(self.intw, e_nuc_ref, hcore, s, x)
-        e_nuc = e_nuc_ref.value
+        pre = PreSCFData(e_nuc, hcore, s, x)
+        self._hooks.hook_scf_preloop(self.intw, pre)
 
         den = guess
         if den is None:
-            den = _hcore_guess(hcore, x, self.method)
+            den = _hcore_guess(pre.hcore, pre.x, self.method)
         self.converger.reset()
+        ctx = SCFContext(method=self.method, s=pre.s, x=pre.x)
         energy_prev = 0.0
         r = cast(SCFResult[FockT, EffFockT], None)
         logger.info(tab.sprint_header())
         for cycle in range(1, self.max_iter + 1):
             with tab.add_timing("t"):
-                fock, energy = self.method.build_fock(self.intw, den, hcore)
-                energy += e_nuc
-                cr = self.converger.step(self.method, fock, den, s, x, cycle, tab)
-            r = SCFResult(energy=energy, fock=fock, **asdict(cr))
+                fock, energy = self.method.build_fock(self.intw, den, pre.hcore)
+                energy += pre.e_nuc
+                cr = self.converger.step(ctx, fock, energy, den, cycle, tab)
+                den_p = self.method.build_density(cr.mo_coeff, cycle)
+            r = SCFResult(energy=energy, fock=fock, den=den_p, **asdict(cr))
             tab.add_value(iter=cycle, de=energy - energy_prev, e=energy)
+            self._hooks.hook_scf_poststep(r, tab)
             logger.info(tab.sprint())
             if r.converged:
                 break
@@ -94,7 +99,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         else:
             logger.warning(f"SCF did not converge after {self.max_iter} cycles")
 
-        return r
+        return pre, r
 
 
 def default_guess[FockT: FockLike](

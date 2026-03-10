@@ -92,6 +92,6 @@ def test_dft(
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", category=LinAlgWarning)
         with scf.session() as s:
-            assert s.r.converged
+            assert s.result.converged
             assert np.isclose(s.energy(), expected_energy, atol=1e-8)
             assert np.allclose(s.gradient(), expected_gradient, atol=1e-7)

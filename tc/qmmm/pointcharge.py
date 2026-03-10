@@ -1,5 +1,4 @@
-from ..scf.hook import Ref
-from ..scf.protocol import SCFMethod
+from ..scf.protocol import SCFMethod, PreSCFData
 from terachem_util.integral import IntWrapper
 from terachem_util.classical import nn_repulsion, nn_repulsion_grad
 from terachem_util.units import Bohr
@@ -21,16 +20,9 @@ class PointCharge:
     "whether to include NN self-interaction of the point charges."
     _mmgrad: NDArrayf64 | None = field(init=False, default=None)
 
-    def _hook_scf_preloop(
-        self,
-        intw: IntWrapper,
-        e_nuc_ref: Ref[float],
-        hcore: NDArrayf64,
-        s: NDArrayf64,
-        x: NDArrayf64,
-    ) -> None:
-        e_nuc_pc = self.fock(intw, hcore)
-        e_nuc_ref.value += e_nuc_pc
+    def _hook_scf_preloop(self, intw: IntWrapper, pre: PreSCFData) -> None:
+        e_nuc_pc = self.fock(intw, pre.hcore)
+        pre.e_nuc += e_nuc_pc
 
     def _hook_gradient_postrun[FockT: FockLike](
         self,

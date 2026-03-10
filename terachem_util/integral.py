@@ -2,7 +2,7 @@ from .basis import BasisInfo
 from .system import System, PeriodicSystem
 from .linalg import canonical_orthogonalize
 from .classical import nn_repulsion, nn_repulsion_grad
-from .context import use
+from .context import use, ensure_gpubox
 from .typing import NDArrayf64
 
 from attrs import define, Factory, evolve
@@ -171,6 +171,7 @@ def use_integral(
 ) -> Iterator[IntWrapper]:
     opts = opts or IntOptions()
     bi = BasisInfo.from_basis_file(basis, system.atm_names)
+    ensure_gpubox()
     with ExitStack() as stack:
         if dft:
             stack.enter_context(use_dft(system, bi, opts.grid_type, opts.w_thre))
