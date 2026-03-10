@@ -1,6 +1,5 @@
 """Molecular grid types and builders (DFT and THC)."""
 
-import os
 from itertools import chain
 from pathlib import Path
 
@@ -11,7 +10,7 @@ from terachem import gridbox
 
 from .data import atomic_radius, atomic_row
 from .system import System
-from .typing import NDArrayf64
+from .typing import NDArrayf64, NDArrayi32
 from .units import Bohr
 
 
@@ -25,7 +24,7 @@ class MolecularGrid:
     n_points: int
     point_xyz: NDArrayf64
     w_fixed: NDArrayf64
-    centers: np.ndarray
+    centers: NDArrayi32
     natoms: int
     atom_xyz: NDArrayf64
     atom_radius: NDArrayf64
@@ -39,15 +38,15 @@ def _compute_min_exps(
     min_exps = np.full(natoms, np.inf, dtype=np.float64)
     for atom_idx, alpha, _ in chain.from_iterable(shells_by_angmom):
         min_exps[atom_idx] = min(min_exps[atom_idx], np.min(alpha))
-    if np.any(~np.isfinite(min_exps)):
+    if not np.all(np.isfinite(min_exps)):
         raise RuntimeError("Failed to build per-atom minimum exponents from AO shells")
     return min_exps
 
 
 def _collect_grid_points(
     n_points: int,
-) -> tuple[NDArrayf64, NDArrayf64, NDArrayf64, np.ndarray]:
-    point_xyz = np.empty((n_points, 3), dtype=np.float64, order="C")
+) -> tuple[NDArrayf64, NDArrayf64, NDArrayf64, NDArrayi32]:
+    point_xyz = np.empty((n_points, 3), dtype=np.float64)
     w_fixed = np.empty(n_points, dtype=np.float64)
     becke_weights = np.empty(n_points, dtype=np.float64)
     centers = np.empty(n_points, dtype=np.int32)
