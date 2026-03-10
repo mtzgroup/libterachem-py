@@ -76,6 +76,8 @@ def _args_transform(args: list[Arg]) -> Generator[tuple[str, str, str], None, No
                 arg_type, call = "pycarray_t<double>", f"arrd({arg.name})"
             case "int*":
                 arg_type, call = "pycarray_t<int>", f"arri({arg.name})"
+            case "char*":
+                arg_type, call = "std::string", f"{arg.name}.c_str()"
             case "char* const*":
                 arg_type, call = "std::vector<std::string>", f"list_str({arg.name})"
             case "PeriodicParameter":
@@ -84,6 +86,8 @@ def _args_transform(args: list[Arg]) -> Generator[tuple[str, str, str], None, No
                 arg_type = "CiBox::ActiveSpaceInfo"
             case "CIBoxOptions":
                 arg_type = "CiBox::CiBoxOptions"
+            case "THCFitBoxParams*":
+                arg_type, call = "THCFitBox::THCFitBoxParams&", f"&{arg.name}"
         signature = f"{arg_type} {arg.name}"
         if arg.default is not None:
             signature += f" = {arg.default}"

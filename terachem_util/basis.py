@@ -14,36 +14,37 @@ BASIS_PATH = Path(environ["TeraChem"]) / "basis"
 # Angular momentum mapping
 ANGL_INT_TO_LETTER = {0: "s", 1: "p", 2: "d", 3: "f", 4: "g", 5: "h"}
 ANGL_LETTER_TO_INT = {"s": 0, "p": 1, "d": 2, "f": 3, "g": 4, "h": 5}
-MAX_ANGMOM = 2
-if environ.get("COMPILE_INCLUDE_F", False):
-    MAX_ANGMOM = 3
+# AO basis: up to d by default; up to f when COMPILE_INCLUDE_F=1
+MAX_ANGMOM_AO = 3 if environ.get("COMPILE_INCLUDE_F", False) else 2
+# Aux basis: up to g by default; up to h when COMPILE_INCLUDE_F=1
+MAX_ANGMOM_AUX = 5 if environ.get("COMPILE_INCLUDE_F", False) else 4
 
 
-def parse_atom(fh):
+def parse_atom(fh, *, max_angmom: int):
     basis = []
     while li := next(fh, "").strip():
         orb, n = li.split()
         bx = np.loadtxt(islice(fh, int(n)), dtype=float, unpack=True)  # alpha, coeff
         bx = np.copy(bx, order="C").reshape(2, -1)
         angl = ANGL_LETTER_TO_INT[orb.lower()]
-        if angl > MAX_ANGMOM:
+        if angl > max_angmom:
             continue
         basis.append((angl, bx))
     return basis
 
 
-def parse_basis_file(fh):
+def parse_basis_file(fh, *, max_angmom: int):
     all_basis = {}
     for li in fh:
         if li.startswith("ATOM"):
-            all_basis[li.strip().split()[1]] = parse_atom(fh)
+            all_basis[li.strip().split()[1]] = parse_atom(fh, max_angmom=max_angmom)
     return all_basis
 
 
 @cache
-def load_basis(basis_name: str):
+def load_basis(basis_name: str, *, max_angmom: int):
     with open(BASIS_PATH / basis_name, "r") as fh:
-        return parse_basis_file(fh)
+        return parse_basis_file(fh, max_angmom=max_angmom)
 
 
 def normalize_shell(angl, alpha, coeff):
@@ -127,11 +128,16 @@ class BasisInfo:
         return p_atom
 
     @classmethod
-    def from_basis_file(cls, basis_name: str, atm_names: list[str]) -> Self:
-        basis = load_basis(basis_name)
+    def from_basis_file(
+        cls, basis_name: str, atm_names: list[str], max_angmom: int = MAX_ANGMOM_AO
+    ) -> Self:
+        """Build BasisInfo for the given basis and atom list.
+        Only shells with angl <= max_angmom are included.
+        """
+        basis = load_basis(basis_name, max_angmom=max_angmom)
 
-        # Group shells by angular momentum
-        shells_by_angmom = [[] for _ in range(MAX_ANGMOM + 1)]
+        # Group shells by angular momentum (only shells with angl <= max_angmom)
+        shells_by_angmom = [[] for _ in range(max_angmom + 1)]
         for i, atm in enumerate(atm_names):
             shells = basis[atm]
             for angl, (alpha, coeff) in shells:
@@ -180,12 +186,35 @@ class ShellInitializer(Protocol):
     init_shell: Callable[[int, int, int, NDArrayf64, NDArrayf64], None]
 
 
+class AuxShellInitializer(Protocol):
+    init_shell_auxiliary: Callable[[int, int, int, NDArrayf64, NDArrayf64], None]
+    startup_auxiliary: Callable[[], None]
+    set_spherical_auxiliary: Callable[[bool], None]
+
+
 def populate_basis_shells(
-    box: ShellInitializer, basis_name: str, atm_names: list[str]
+    box: ShellInitializer,
+    basis_name: str,
+    atm_names: list[str],
 ) -> BasisInfo:
-    """Prepare intbox with the given basis set and atoms."""
-    bi = BasisInfo.from_basis_file(basis_name, atm_names)
+    """Prepare box with the given AO basis and atoms (max angmom = MAX_ANGMOM_AO)."""
+    bi = BasisInfo.from_basis_file(basis_name, atm_names, max_angmom=MAX_ANGMOM_AO)
     initialize_integral_shells(box, bi.shells_by_angmom)
+    return bi
+
+
+def populate_auxbasis_shells(
+    box: AuxShellInitializer,
+    basis_name: str,
+    atm_names: list[str],
+) -> BasisInfo:
+    """Prepare box with the given auxiliary basis and atoms (max angmom = MAX_ANGMOM_AUX)."""
+    bi = BasisInfo.from_basis_file(basis_name, atm_names, max_angmom=MAX_ANGMOM_AUX)
+    box.startup_auxiliary()
+    box.set_spherical_auxiliary(False)
+    for angl, shells in enumerate(bi.shells_by_angmom):
+        for i, alpha, coeff in shells:
+            box.init_shell_auxiliary(angl, i, len(alpha), alpha, coeff)
     return bi
 
 
@@ -193,7 +222,7 @@ def initialize_integral_shells(
     box: ShellInitializer,
     shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]],
 ):
-    init_shell = box.init_shell
+    """Register AO shells with the box."""
     for angl, shells in enumerate(shells_by_angmom):
         for i, alpha, coeff in shells:
-            init_shell(angl, i, len(alpha), alpha, coeff)
+            box.init_shell(angl, i, len(alpha), alpha, coeff)
