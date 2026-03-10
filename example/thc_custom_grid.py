@@ -14,7 +14,7 @@ from terachem_util.units import Bohr
 
 PQ_THRE = 1.0e-13
 GPU_IDS = [0]
-GRID_FILE = Path(__file__).resolve().parents[0] / "custom_grid.txt"
+GRID_FILE = Path("custom_grid.txt")
 
 MOLECULE = """
     O       99.814000000   100.835000000   101.232000000
@@ -25,8 +25,6 @@ MOLECULE = """
 # Reference answers (match test_thc.py thc_rdvr case)
 REF_NPOINTS = 219
 REF_X_FRO = 7.937294098186498
-REF_Z2C_FRO = 2308775.2895528744
-REF_Z2C_TRACE = 2327599.0547386548
 REF_Z3C_FRO = 1872437.5727992319
 REF_Z3C_TRACE = 2957611.3499350008
 
@@ -39,7 +37,7 @@ def _read_custom_grid(path: Path):
         raise ValueError(f"Expected {npoints} points, found {data.shape[0]}")
     centers = np.ascontiguousarray(data[:, 0].astype(np.int32))
     xyz = np.ascontiguousarray(data[:, 1:4], dtype=np.float64)
-    w = np.zeros(npoints, dtype=np.float64)  # Becke weights do not need to be passed in
+    w = np.ascontiguousarray(data[:, 4], dtype=np.float64)
     weights = np.ascontiguousarray(data[:, 5], dtype=np.float64)
     return npoints, centers, xyz, w, weights
 
@@ -72,67 +70,22 @@ def main() -> None:
         )
         nao = bi.nao_cart
 
-        print("Building X / Z(2c) / Z(3c)...", flush=True)
+        print("Building X / Z(3c)...", flush=True)
         x = np.zeros((npt, nao), dtype=np.float64)
         thcfitbox.build_x(x)
-
-        params.method = THCFitBoxMethod.PLAIN_LSAO_2C
-        z_2c = np.zeros((npt, npt), dtype=np.float64)
-        thcfitbox.build_z(params, 0.0, 0.0, z_2c)
 
         params.method = THCFitBoxMethod.PLAIN_LSAO_3C
         z_3c = np.zeros((npt, npt), dtype=np.float64)
         thcfitbox.build_z(params, 0.0, 0.0, z_3c)
 
     x_fro = float(np.linalg.norm(x, "fro"))
-    z2c_fro = float(np.linalg.norm(z_2c, "fro"))
-    z2c_trace = float(np.trace(z_2c))
     z3c_fro = float(np.linalg.norm(z_3c, "fro"))
     z3c_trace = float(np.trace(z_3c))
 
-    # Match test tolerances used in tests/test_thc_old.py.
-    rtol_default = 1e-8
-    rtol_3c = 1e-5
-
-    checks = [
-        ("npoints", npt, REF_NPOINTS, npt == REF_NPOINTS),
-        ("x_fro", x_fro, REF_X_FRO, np.isclose(x_fro, REF_X_FRO, rtol=rtol_default)),
-        (
-            "z2c_fro",
-            z2c_fro,
-            REF_Z2C_FRO,
-            np.isclose(z2c_fro, REF_Z2C_FRO, rtol=rtol_default),
-        ),
-        (
-            "z2c_trace",
-            z2c_trace,
-            REF_Z2C_TRACE,
-            np.isclose(z2c_trace, REF_Z2C_TRACE, rtol=rtol_default),
-        ),
-        (
-            "z3c_fro",
-            z3c_fro,
-            REF_Z3C_FRO,
-            np.isclose(z3c_fro, REF_Z3C_FRO, rtol=rtol_3c),
-        ),
-        (
-            "z3c_trace",
-            z3c_trace,
-            REF_Z3C_TRACE,
-            np.isclose(z3c_trace, REF_Z3C_TRACE, rtol=rtol_3c),
-        ),
-    ]
-
-    print(f"Loaded grid points: {npoints}")
-    print(f"Post-prune points: {npt}")
-    print(f"X shape: {x.shape}")
-    print(f"Z(2c) shape: {z_2c.shape}")
-    print(f"Z(3c) shape: {z_3c.shape}")
-    print("")
-    print("Reference comparison:")
-    for name, actual, ref, ok in checks:
-        status = "PASS" if ok else "FAIL"
-        print(f"{status:4s} {name:10s} actual={actual:.15g} ref={ref:.15g}")
+    assert npt == REF_NPOINTS
+    assert np.isclose(x_fro, REF_X_FRO, rtol=1e-8)
+    assert np.isclose(z3c_fro, REF_Z3C_FRO, rtol=1e-5)
+    assert np.isclose(z3c_trace, REF_Z3C_TRACE, rtol=1e-5)
 
 
 if __name__ == "__main__":
