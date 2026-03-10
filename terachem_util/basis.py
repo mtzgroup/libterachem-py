@@ -129,13 +129,11 @@ class BasisInfo:
 
     @classmethod
     def from_basis_file(
-        cls, basis_name: str, atm_names: list[str], max_angmom: int | None = None
+        cls, basis_name: str, atm_names: list[str], max_angmom: int = MAX_ANGMOM_AO
     ) -> Self:
         """Build BasisInfo for the given basis and atom list.
-        Only shells with angl <= max_angmom are included. Default max_angmom = MAX_ANGMOM_AO.
+        Only shells with angl <= max_angmom are included.
         """
-        if max_angmom is None:
-            max_angmom = MAX_ANGMOM_AO
         basis = load_basis(basis_name, max_angmom=max_angmom)
 
         # Group shells by angular momentum (only shells with angl <= max_angmom)

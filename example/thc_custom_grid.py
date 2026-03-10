@@ -30,11 +30,8 @@ REF_Z3C_TRACE = 2957611.3499350008
 
 
 def _read_custom_grid(path: Path):
-    with path.open("r") as fh:
-        npoints = int(fh.readline().strip())
-        data = np.loadtxt(fh)
-    if data.shape[0] != npoints:
-        raise ValueError(f"Expected {npoints} points, found {data.shape[0]}")
+    data = np.loadtxt(path, skiprows=1)
+    npoints = data.shape[0]
     centers = np.ascontiguousarray(data[:, 0].astype(np.int32))
     xyz = np.ascontiguousarray(data[:, 1:4], dtype=np.float64)
     w = np.ascontiguousarray(data[:, 4], dtype=np.float64)
@@ -43,18 +40,12 @@ def _read_custom_grid(path: Path):
 
 
 def main() -> None:
-    if not GRID_FILE.exists():
-        raise FileNotFoundError(f"Grid file not found: {GRID_FILE}")
-
-    print(f"Using GPU IDs: {GPU_IDS}", flush=True)
-    print(f"Reading custom grid from: {GRID_FILE}", flush=True)
     mol = System.from_str(MOLECULE)
     natoms = len(mol.atm_names)
     atom_xyz = np.asarray(mol.geometry, dtype=np.float64)
     atom_radius = np.asarray(atomic_radius[mol.atm_names], dtype=np.float64) / Bohr
 
     with use(gpubox(GPU_IDS), intbox, thcfitbox, gridbox):
-        print("Initialized boxes; building basis and loading grid...", flush=True)
         populate_auxbasis_shells(intbox, "cc-pvdz-ri", mol.atm_names)
         bi = populate_basis_shells(intbox, "cc-pvdz", mol.atm_names)
         intbox.update_coors(PQ_THRE, mol.geometry)
@@ -64,13 +55,13 @@ def main() -> None:
         params = THCFitBoxParams()
         params.set_defaults()
 
-        print("Calling thcfitbox.init_and_prune...", flush=True)
+        print("Initializing grid in THCFitBox...")
         npt = thcfitbox.init_and_prune(
             npoints, xyz, weights, centers, w, natoms, atom_xyz, atom_radius, params
         )
         nao = bi.nao_cart
 
-        print("Building X / Z(3c)...", flush=True)
+        print("Building X / Z(3c)...")
         x = np.zeros((npt, nao), dtype=np.float64)
         thcfitbox.build_x(x)
 
