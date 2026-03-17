@@ -96,7 +96,6 @@ jobs:
           make -j$(nproc)
           make wheel
           ls -l dist
-          touch pyproject.toml  # trigger pixi rebuild to include the new .so file
       - name: Run tests
         run: |
           export LD_LIBRARY_PATH=$TeraChem/lib:$LD_LIBRARY_PATH

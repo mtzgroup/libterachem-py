@@ -28,9 +28,10 @@ dependencies = [
 packages = ["terachem", "terachem_util", "tc"]
 artifacts = [
   "*.pyi",
+  "terachem/*.so",
 ]
 reproducible = false
-hooks.custom = {}  # hatch_build.py handles the .so file
+hooks.custom = {}  # hatch_build.py handles binary wheel metadata
 
 [tool.hatch.metadata]
 hooks.custom = { base_version = "2025.10.0" } # hatch_build.py handles the version string
