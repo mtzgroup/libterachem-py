@@ -13,6 +13,7 @@ from terachem_util.ci import (
     declare_davidson_options,
     build_integrals,
 )
+from terachem.types.cibox import CiSolveRequest
 from terachem_util.system import System
 from terachem_util.linalg import diagonalize_fock, build_density
 
@@ -83,23 +84,14 @@ with use(gpubox([0])), use_integral(mol, basis, opts=intopts) as intw:
     evals, c_mo = diagonalize_fock(fock, x)
     h_frz, e_core, v_tuvw = build_integrals(intw, active_space, c_mo, hcore, e_nuc)
 
-    with use(
-        _cibox(
-            active_space_info=active_space,
-            o_energy=evals,
-            nmo=c_mo.shape[1],
-            cibox_opt=cibox_opt,
-            e_core=e_core,
-            h_frz=h_frz,
-            v_tuvw=v_tuvw,
-            use_davidson=True,
-        )
-    ):
+    with use(_cibox(active_space, nmo=c_mo.shape[1], cibox_opt=cibox_opt)):
+        cibox.load_hamiltonian(h_frz, v_tuvw)
         n_states = cibox_opt.num_states
         n_dets = cibox.get_n_dets()
         E = np.empty((n_states,), dtype=np.float64)
         Cvecs = np.empty((n_states, n_dets), dtype=np.float64)
-        cibox.diagonalize_h_direct(Cvecs, E)
+        req = CiSolveRequest.from_options(cibox_opt)
+        cibox.diagonalize_h_direct(req, Cvecs, E, evals, e_core)
         print(f"Energy: {E}")
         assert np.allclose(
             E,

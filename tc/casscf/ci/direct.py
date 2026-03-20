@@ -8,7 +8,7 @@ from .protocol import (
     SpinMultiplicity,
 )
 from terachem import cibox
-from terachem.types.cibox import ActiveSpaceInfo, DavidsonOptions
+from terachem.types.cibox import ActiveSpaceInfo, DavidsonOptions, CiSolveRequest
 from terachem_util.context import use
 from terachem_util.ci import (
     cibox as _cibox,
@@ -40,6 +40,7 @@ class DirectCI(CISolver):
         assert len(mo_energy) == len(integrals.h_frz), "mo_energy/Hfrz shape mismatch"
 
         cibox_opt = _build_cibox_options(self.root_spaces, self.set_davidson_options)
+        req = CiSolveRequest.from_options(cibox_opt)
         na = active_space_info.num_active_orbitals
         with use(_cibox(active_space_info, nmo=len(mo_energy), cibox_opt=cibox_opt)):
             cibox.load_hamiltonian(integrals.h_frz, integrals.v_tuvw)
@@ -48,7 +49,7 @@ class DirectCI(CISolver):
             state_energies = np.empty((n_states,), dtype=np.float64)
             ci_vectors = np.empty((n_states, n_dets), dtype=np.float64)
             cibox.diagonalize_h_direct(
-                ci_vectors, state_energies, mo_energy, integrals.e_core
+                req, ci_vectors, state_energies, mo_energy, integrals.e_core
             )
             state_weights = self.state_average.resolve(self.root_spaces, state_energies)
             opdm, tpdm = compute_state_averaged_rdms(na, ci_vectors, state_weights)
