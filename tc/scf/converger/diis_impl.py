@@ -5,10 +5,11 @@ Direct Inversion of the Iterative Subspace (DIIS) accelerator for SCF calculatio
 from terachem_util.typing import NDArrayf64, FockLike
 
 import numpy as np
-from scipy.linalg import solve, LinAlgError
+from scipy.linalg import LinAlgError, LinAlgWarning, solve
 from attrs import define, field
 
 import logging
+import warnings
 
 logger = logging.getLogger(__name__)
 
@@ -85,9 +86,14 @@ class DIIS[FT: FockLike]:
         rhs = np.zeros(n + 1)
         rhs[n] = 1.0
         try:
-            coeffs = solve(B, rhs, assume_a="sym")
-        except LinAlgError:
-            logger.warning("DIIS extrapolation failed, using most recent Fock matrices")
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", category=LinAlgWarning)
+                coeffs = solve(B, rhs, assume_a="sym")
+        except (LinAlgError, LinAlgWarning):
+            logger.debug(
+                "DIIS extrapolation fell back to the most recent Fock matrices because "
+                "the B matrix was singular or ill-conditioned"
+            )
             return self._unflatten(self.fock_history[p, :])
 
         # Weighted sum of the previous Fock matrices

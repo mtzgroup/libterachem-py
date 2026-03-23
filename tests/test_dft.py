@@ -7,9 +7,6 @@ from terachem_util.integral import IntOptions
 
 import pytest
 import numpy as np
-from scipy.linalg import LinAlgWarning
-
-import warnings
 
 GEOM_HF = """
 H 0.0    0.0 0.0
@@ -89,9 +86,7 @@ def test_dft(
         mol, converger=DIIS(), method=method, intopts=IntOptions().double(), **scf_opts
     )
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", category=LinAlgWarning)
-        with scf.session() as s:
-            assert s.result.converged
-            assert np.isclose(s.energy(), expected_energy, atol=1e-8)
-            assert np.allclose(s.gradient(), expected_gradient, atol=1e-7)
+    with scf.session() as s:
+        assert s.result.converged
+        assert np.isclose(s.energy(), expected_energy, atol=1e-8)
+        assert np.allclose(s.gradient(), expected_gradient, atol=1e-7)
