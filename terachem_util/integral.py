@@ -694,12 +694,9 @@ def _tc_j_grad(
 ) -> None:
     # Presumably due to some hard-coded value in the pairsorter, IBoxJGrad needs to
     # be called with full range factor of 1.0 (or exactly 0.0).
-    if fr >= 1e-6:
-        fr, lr = 1.0, lr / fr
-        _g = np.zeros_like(grad)
+    if abs(fr) < 1e-6:
+        fn(0.0, lr, grad)
     else:
-        fr = 0.0
-        _g = grad
-    fn(fr, lr, _g)
-    if fr != 0.0:
+        _g = np.zeros_like(grad)
+        fn(1.0, lr / abs(fr), _g)
         grad += _g * fr
