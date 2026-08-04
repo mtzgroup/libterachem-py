@@ -3,7 +3,7 @@ Direct CI, adapted from tests/tests/CIBox/naphthalene_FP64
 """
 
 from terachem import cibox
-from terachem_util import use, gpubox
+from terachem_util.context import use, gpubox
 from terachem_util.integral import IntOptions, use_integral
 from tc.scf.hf import RHFBuilder
 from terachem_util.ci import (

@@ -3,7 +3,7 @@ PySCF CASSCF with TeraChem IntBox J/K integrals
 """
 
 from terachem import intbox
-from terachem_util import use, gpubox
+from terachem_util.context import use, gpubox
 from terachem_util.basis import populate_basis_shells
 from terachem_util.system import System
 

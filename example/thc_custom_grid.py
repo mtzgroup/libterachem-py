@@ -6,7 +6,7 @@ import numpy as np
 
 from terachem import gridbox, intbox, thcfitbox
 from terachem.types.thcfitbox import THCFitBoxMethod, THCFitBoxParams
-from terachem_util import gpubox, use
+from terachem_util.context import gpubox, use
 from terachem_util.basis import populate_auxbasis_shells, populate_basis_shells
 from terachem_util.data import atomic_radius
 from terachem_util.system import System

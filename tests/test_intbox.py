@@ -1,5 +1,5 @@
 from terachem import intbox
-from terachem_util import use
+from terachem_util.context import use
 from terachem_util.basis import populate_basis_shells
 from terachem_util.units import Bohr
 
@@ -33,24 +33,27 @@ TRANSFORMATION_CASES = {
         "atm_names": ["H", "H"],
         "basis": "6-31gss",
         # a perturbed identity matrix
-        "matrix_creator": lambda nao: np.eye(nao, dtype=np.float64)
-        + 0.1 * np.arange(nao**2).reshape(nao, nao),
+        "matrix_creator": lambda nao: (
+            np.eye(nao, dtype=np.float64) + 0.1 * np.arange(nao**2).reshape(nao, nao)
+        ),
         "expected_atol": 1e-12,
     },
     "h2_diagonal": {
         "atm_names": ["H", "H"],
         "basis": "6-31gss",
         # a diagonal matrix with increasing values
-        "matrix_creator": lambda nao: np.diag(np.arange(1, nao + 1, dtype=np.float64))
-        + 0.1 * np.ones((nao, nao)),
+        "matrix_creator": lambda nao: (
+            np.diag(np.arange(1, nao + 1, dtype=np.float64)) + 0.1 * np.ones((nao, nao))
+        ),
         "expected_atol": 1e-12,
     },
     "ch2_simple": {
         "atm_names": ["C", "H", "H"],
         "basis": "sto-3g",
         # a perturbed identity matrix
-        "matrix_creator": lambda nao: np.eye(nao, dtype=np.float64)
-        + 0.1 * np.arange(nao**2).reshape(nao, nao),
+        "matrix_creator": lambda nao: (
+            np.eye(nao, dtype=np.float64) + 0.1 * np.arange(nao**2).reshape(nao, nao)
+        ),
         "expected_atol": 1e-12,
     },
 }
@@ -84,11 +87,13 @@ LINEARITY_CASES = {
         "atm_names": ["C", "H", "H", "H", "H"],
         "basis": "6-31gss",
         # an upper triangular matrix
-        "matrix1_creator": lambda nao: np.eye(nao, dtype=np.float64)
-        + 0.2 * np.triu(np.ones((nao, nao))),
+        "matrix1_creator": lambda nao: (
+            np.eye(nao, dtype=np.float64) + 0.2 * np.triu(np.ones((nao, nao)))
+        ),
         # a lower triangular matrix
-        "matrix2_creator": lambda nao: np.eye(nao, dtype=np.float64)
-        + 0.3 * np.tril(np.ones((nao, nao))),
+        "matrix2_creator": lambda nao: (
+            np.eye(nao, dtype=np.float64) + 0.3 * np.tril(np.ones((nao, nao)))
+        ),
         "coeff1": 2.0,
         "coeff2": 3.0,
         "expected_atol": 1e-12,
@@ -128,8 +133,10 @@ STRUCTURE_CASES = {
         "atm_names": ["C", "H", "H", "H", "H"],
         "basis": "6-31gss",
         # a structured matrix with specific known ratios
-        "matrix_creator": lambda nao: np.eye(nao, dtype=np.float64)
-        + (0.5 if nao >= 2 else 0.0) * np.eye(nao, dtype=np.float64),
+        "matrix_creator": lambda nao: (
+            np.eye(nao, dtype=np.float64)
+            + (0.5 if nao >= 2 else 0.0) * np.eye(nao, dtype=np.float64)
+        ),
         "expected_atol": 1e-10,
     },
 }

@@ -23,7 +23,7 @@ from terachem.types.thcfitbox import (
     THCFitBoxMethod,
     THCFitBoxParams,
 )
-from terachem_util import use
+from terachem_util.context import use
 from terachem_util.grid import build_dft_grid, build_thc_grid
 from terachem_util.system import System
 from terachem_util.basis import (

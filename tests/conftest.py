@@ -1,4 +1,4 @@
-from terachem_util import use, gpubox
+from terachem_util.context import use, gpubox
 import pytest
 
 

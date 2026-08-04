@@ -4,7 +4,7 @@ Adapted from https://github.com/pyscf/pyscf/blob/master/examples/scf/43-custom_g
 """
 
 from terachem import intbox
-from terachem_util import use, gpubox
+from terachem_util.context import use, gpubox
 from terachem_util.basis import populate_basis_shells
 from terachem_util.system import System
 
