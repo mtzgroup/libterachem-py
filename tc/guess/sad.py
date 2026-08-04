@@ -81,7 +81,7 @@ def _sad_guess_open_shell(
 def atomic_uhf_density(
     atom_symbol: str, basis: str, charge: int = 0
 ) -> tuple[NDArrayf64, NDArrayf64]:
-    spin = ground_state_spin[atomic_numbers[atom_symbol]] + 1
+    spin = nearest_valid_atomic_multiplicity(atom_symbol, charge)
     atom_mol = System(
         [atom_symbol],
         np.array([[0, 0, 0]], dtype=np.float64),
@@ -103,6 +103,15 @@ def atomic_uhf_density(
     da = spherical_average_sad_cart(da, scf.intw.bi)
     db = spherical_average_sad_cart(db, scf.intw.bi)
     return (da, db)
+
+
+def nearest_valid_atomic_multiplicity(atom_symbol: str, charge: int) -> int:
+    preferred = ground_state_spin[atomic_numbers[atom_symbol]]
+    if charge == 0:
+        return preferred + 1
+    n_electrons = atomic_numbers[atom_symbol] - charge
+    valid = list(range(n_electrons % 2, n_electrons + 1, 2))
+    return min(valid, key=lambda mult: (abs(mult - preferred), mult)) + 1
 
 
 @contextmanager
