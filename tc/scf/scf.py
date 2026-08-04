@@ -1,17 +1,26 @@
-from .protocol import SCFMethod, is_dft, GuessFn, SCFResult, SCFContext, PreSCFData
+from .protocol import (
+    SCFMethod,
+    is_dft,
+    GuessFn,
+    GuessIntFn,
+    SCFResult,
+    SCFContext,
+    PreSCFData,
+)
 from .hook import HookRegistry
 from .converger import SCFConverger, DIIS
 from .session import SCFSession
 from .util import Tabulator, time_integral
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper, IntOptions, use_integral
-from terachem_util.typing import NDArrayf64, FockLike
+from terachem_util.typing import FockLike
 
 from attrs import define, Factory, field, asdict
 
 import logging
 from contextlib import contextmanager
-from typing import cast, Any, Iterator
+from typing import cast, Any
+from collections.abc import Iterator
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +34,9 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
     method: SCFMethod[FockT, EffFockT]
     external_methods: list[Any] = Factory(list)
     converger: SCFConverger[FockT, EffFockT] = Factory(DIIS)
-    guess_fn: GuessFn[FockT] | None = None
+    guess_fn: GuessFn[FockT] | GuessIntFn[FockT] = Factory(
+        lambda self: default_guess(self.mol), takes_self=True
+    )
     intopts: IntOptions = Factory(IntOptions)
     max_iter: int = 100
     timing: bool = False
@@ -45,8 +56,9 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
 
     @contextmanager
     def session(self) -> Iterator[SCFSession[FockT, EffFockT]]:
-        guess_fn = self.guess_fn or default_guess
-        guess = guess_fn(self.mol, self.basis, self.method)
+        guess = None
+        if isinstance(self.guess_fn, GuessFn):
+            guess = self.guess_fn.guess(self.mol, self.basis, self.method)
         with use_integral(
             self.mol, self.basis, dft=is_dft(self.method), opts=self.intopts
         ) as self.intw:
@@ -74,9 +86,10 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         pre = PreSCFData(e_nuc, hcore, s, x)
         self._hooks.hook_scf_preloop(self.intw, pre)
 
+        if isinstance(self.guess_fn, GuessIntFn):
+            guess = self.guess_fn.guess_int(self.intw, pre, self.method)
+        assert guess is not None
         den = guess
-        if den is None:
-            den = _hcore_guess(pre.hcore, pre.x, self.method)
         self.converger.reset()
         ctx = SCFContext(method=self.method, s=pre.s, x=pre.x)
         energy_prev = 0.0
@@ -102,22 +115,9 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         return pre, r
 
 
-def default_guess[FockT: FockLike](
-    mol: System, basis: str, method: SCFMethod[FockT, Any]
-) -> FockT | None:
+def default_guess[FockT: FockLike](mol: System) -> GuessFn[FockT] | GuessIntFn[FockT]:
     from ..guess import hcore_guess, sad_guess
 
     if len(mol.atm_names) == 1:
-        return hcore_guess(mol, basis, method)
-    return sad_guess(mol, basis, method)
-
-
-def _hcore_guess[FockT: FockLike](
-    hcore: NDArrayf64, x: NDArrayf64, method: SCFMethod[FockT, Any]
-) -> FockT:
-    fock = hcore
-    if not method.restricted:
-        fock = (hcore, hcore)
-    _, mo_coeff = method.diagonalize(fock, x)
-    den = method.build_density(mo_coeff, 0)
-    return den
+        return hcore_guess
+    return sad_guess

@@ -49,7 +49,7 @@ def test_guess_energy(
     charge, mult = charge_mult
     mol = System.from_str(system).with_(charge=charge, spinmult=mult)
     method = method_factory(mol)
-    den = guess_fn(mol, basis, method)
+    den = guess_fn.guess(mol, basis, method)
     with use_integral(mol, basis, opts=IntOptions().double()) as intw:
         hcore = intw.build_hcore()
         _, energy = method.build_fock(intw, den, hcore, return_energy=True)

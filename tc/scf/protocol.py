@@ -5,7 +5,8 @@ from terachem_util.typing import NDArrayf64, FockLike
 from attrs import define
 
 from typing import Protocol, NamedTuple
-from typing import ClassVar, Callable, Sequence, TypeGuard, Any
+from typing import ClassVar, TypeGuard, Any, runtime_checkable
+from collections.abc import Sequence
 
 
 class FockBuilder[FockT: FockLike](Protocol):
@@ -69,11 +70,6 @@ def is_dft(method: SCFMethod[Any, Any]) -> TypeGuard[DFTLike]:
     return hasattr(method, "with_xc")
 
 
-type GuessFn[FockT: FockLike] = Callable[
-    [System, str, SCFMethod[FockT, Any]], FockT | None
-]
-
-
 class SCFContext[FT: FockLike, EFT: FockLike](NamedTuple):
     method: SCFMethod[FT, EFT]
     s: NDArrayf64
@@ -86,6 +82,20 @@ class PreSCFData:
     hcore: NDArrayf64
     s: NDArrayf64
     x: NDArrayf64
+
+
+@runtime_checkable
+class GuessFn[FockT: FockLike](Protocol):
+    def guess(
+        self, mol: System, basis: str, method: SCFMethod[FockT, Any]
+    ) -> FockT: ...
+
+
+@runtime_checkable
+class GuessIntFn[FockT: FockLike](Protocol):
+    def guess_int(
+        self, intw: IntWrapper, pre: PreSCFData, method: SCFMethod[FockT, Any]
+    ) -> FockT: ...
 
 
 @define(frozen=True)

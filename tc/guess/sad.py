@@ -22,12 +22,14 @@ logger = logging.getLogger(__name__)
 
 # NOTE: Currently the results slightly differ from TeraChem, due to an unknown
 # difference between our UHF and TeraChem SAD guess's copy-pasted UHF.
-def sad_guess[FockT: FockLike](
-    mol: System, basis: str, method: SCFMethod[FockT, Any]
-) -> FockT:
-    atoms = mol.atm_names
-    bi = BasisInfo.from_basis_file(basis, atoms)
-    return _sad_guess(method, basis, bi, atoms)
+class SadGuess[FockT: FockLike]:
+    def guess(self, mol: System, basis: str, method: SCFMethod[FockT, Any]) -> FockT:
+        atoms = mol.atm_names
+        bi = BasisInfo.from_basis_file(basis, atoms)
+        return _sad_guess(method, basis, bi, atoms)
+
+
+sad_guess = SadGuess()
 
 
 @singledispatch
