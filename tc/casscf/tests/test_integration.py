@@ -146,5 +146,5 @@ def test_casscf_integration_case(case: IntegrationCase) -> None:
         expected_casscf_energy = np.mean(case.expected_state_energies)
         assert np.isclose(result.energy, expected_casscf_energy, atol=5.0e-6)
         assert np.allclose(
-            result.state_energies, case.expected_state_energies, atol=5.0e-6
+            result.ci_result.state_energies, case.expected_state_energies, atol=5.0e-6
         )

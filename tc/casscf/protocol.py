@@ -2,6 +2,12 @@ from terachem_util.typing import NDArrayf64
 
 from attrs import define, frozen
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .ci.protocol import CIResult
+    from .integrals import CASSCFIntegrals
+
 
 @frozen
 class ActiveSpace:
@@ -51,10 +57,26 @@ class CASSCFRuntime:
     mo_energy: NDArrayf64
 
 
+@define
+class PreCASSCFData:
+    hcore: NDArrayf64
+    e_nuc: float
+    overlap: NDArrayf64
+    mo: MOPartition
+
+
 @frozen
 class CASSCFResult:
     energy: float
-    state_energies: NDArrayf64
-    mo_coeff: NDArrayf64
-    mo_energy: NDArrayf64
+    runtime: CASSCFRuntime
+    integrals: "CASSCFIntegrals"
+    ci_result: "CIResult"
     converged: bool
+
+    @property
+    def mo_coeff(self) -> NDArrayf64:
+        return self.runtime.mo_coeff
+
+    @property
+    def mo_energy(self) -> NDArrayf64:
+        return self.runtime.mo_energy

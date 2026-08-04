@@ -1,17 +1,14 @@
-from .eigensolver_impl import SymmetricMatrixFreeOperator
+from ..converger.eigensolver_impl import SymmetricMatrixFreeOperator
+from ..converger.orbital_step_impl import apply_orbital_step_blocks
+from ..orbital_response import OrbitalStepBlocks, OrbitalStepLayout
 from .ah_hessian_components_impl import (
+    JKCache,
     build_orbital_hessian_components,
     build_orbital_sigma_matvec_from_components,
-    JKCache,
-    KtupqCache,
 )
 from .orbital_grad_impl import OrbitalGradient, build_orbital_gradient
-from .orbital_step_impl import (
-    OrbitalStepBlocks,
-    OrbitalStepLayout,
-    apply_orbital_step_blocks,
-)
-from ..ci import CIResult
+from .reference_intermediates import KtupqCache, ReferenceStateIntermediates
+from ..ci.protocol import CIResult
 from ..integrals import CASSCFIntegrals, build_casscf_integrals
 from ..protocol import MOPartition
 from terachem_util.integral import IntWrapper
@@ -142,7 +139,7 @@ def build_fd_fixed_rdm_orbital_sigma_matvec(
         grad_m = _build_gradient_fixed_rdm(intw, mo_m, hcore, e_nuc, mo, ci_result)
 
         gvec_p, gvec_m = grad_p.g.x, grad_m.g.x
-        return (gvec_p - gvec_m) / (2.0 * sigma_fd_eps)
+        return -(gvec_p - gvec_m) / (2.0 * sigma_fd_eps)
 
     return _orbital_sigma_fd
 
@@ -156,10 +153,10 @@ def build_analytic_orbital_sigma_matvec(
     ktupq_cache: KtupqCache,
     jk_cache: tuple[JKCache, JKCache],
 ) -> tuple[Callable[[NDArrayf64], NDArrayf64], NDArrayf64]:
-    """This ports `BuildOrbOrbHessianComponents`/`BuildOrbSigma`."""
-    comps = build_orbital_hessian_components(
-        intw, mo_coeff, integrals, ci_result, mo, ktupq_cache
+    reference_state = ReferenceStateIntermediates.build(
+        intw, mo_coeff, integrals, mo, ci_result.opdm, ci_result.tpdm, ktupq_cache
     )
+    comps = build_orbital_hessian_components(reference_state, integrals.h_frz, mo)
     sigma_matvec = build_orbital_sigma_matvec_from_components(
         intw, mo_coeff, comps, mo, jk_cache
     )
@@ -176,7 +173,12 @@ def _build_gradient_fixed_rdm(
 ) -> OrbitalGradient:
     integrals = build_casscf_integrals(intw, mo, mo_coeff, hcore, e_nuc)
     return build_orbital_gradient(
-        intw, integrals, mo, mo_coeff, ci_result.opdm, ci_result.tpdm
+        intw,
+        mo_coeff,
+        integrals,
+        mo,
+        ci_result.opdm,
+        ci_result.tpdm,
     )
 
 
@@ -184,7 +186,6 @@ def _get_hcore_and_enuc(
     intw: IntWrapper,
     invariants: AHInvariantCache,
 ) -> tuple[NDArrayf64, float]:
-    # Cache AO invariants used by the finite-difference sigma matvec.
     hcore = invariants.hcore
     if hcore is None:
         hcore = intw.build_hcore()

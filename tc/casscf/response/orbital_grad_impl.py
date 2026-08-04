@@ -1,7 +1,11 @@
-from .orbital_step_impl import OrbitalStepBlocks, OrbitalStepLayout
-from .tensor_ops import build_jpi
+from ..orbital_response import (
+    OrbitalStepBlocks,
+    OrbitalStepLayout,
+    build_step_from_antisymmetric_matrix,
+)
 from ..integrals import CASSCFIntegrals
 from ..protocol import MOPartition
+from .reference_intermediates import OrbitalDerivativeTerms, ReferenceStateIntermediates
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64
 
@@ -21,50 +25,57 @@ class OrbitalGradient:
 
 def build_orbital_gradient(
     intw: IntWrapper,
+    mo_coeff: NDArrayf64,
     integrals: CASSCFIntegrals,
     mo: MOPartition,
-    mo_coeff: NDArrayf64,
     opdm: NDArrayf64,
     tpdm: NDArrayf64,
 ) -> OrbitalGradient:
-    nao, nmo = mo_coeff.shape
-    n_active = mo.n_active
+    density_terms = OrbitalDerivativeTerms.build(
+        intw, mo_coeff, integrals, mo, opdm, tpdm
+    )
+    return _build_orbital_gradient_impl(density_terms, integrals.h_frz, mo)
+
+
+def build_orbital_gradient_cached(
+    reference_state: ReferenceStateIntermediates,
+    opdm: NDArrayf64,
+    tpdm: NDArrayf64,
+) -> OrbitalGradient:
+    density_terms = reference_state.build_orbital_derivative_terms(opdm, tpdm)
+    return _build_orbital_gradient_impl(
+        density_terms, reference_state.integrals.h_frz, reference_state.mo
+    )
+
+
+def _build_orbital_gradient_impl(
+    density_terms: OrbitalDerivativeTerms,
+    h_frz: NDArrayf64,
+    mo: MOPartition,
+) -> OrbitalGradient:
+    nmo = mo.nmo
     clsd, acti, virt = mo.space
     layout = OrbitalStepLayout.from_mo(mo)
-
-    c_active = mo_coeff[:, acti]
-    d = c_active @ opdm @ c_active.T
-    f = np.zeros((nao, nao), dtype=np.float64)
-    # Match C++ BuildOrbGrad: exchange-only term here; Coulomb-like contribution
-    # is added separately via Vtumn contraction below.
-    intw.k_fock(d, f, -1.0, symmetric_density=True)
-
-    gij_vec = opdm.reshape((n_active * n_active,))
-    d_aux = f.reshape((nao * nao,)) + 2.0 * (integrals.v_tumn.T @ gij_vec)
-    g_pq_aux = 0.5 * (mo_coeff.T @ d_aux.reshape((nao, nao)) @ mo_coeff)
-
-    hpi = integrals.h_frz[:, acti] @ opdm
-    jpi = build_jpi(mo_coeff, n_active, tpdm, integrals.v_tumv)
+    g_pq_aux = density_terms.g_pq
+    hpi = density_terms.h_pi
+    jpi = density_terms.j_pi
 
     x_pq = np.zeros((nmo, nmo), dtype=np.float64)
-    if n_active > 0:
+    if mo.n_active > 0:
         x_pq[:, clsd] += 2.0 * g_pq_aux[:, clsd]
         x_pq[:, acti] += hpi + jpi
-    x_pq[:, clsd] += 2.0 * integrals.h_frz[:, clsd]
+    x_pq[:, clsd] += 2.0 * h_frz[:, clsd]
 
     g_pq = 2.0 * (x_pq - x_pq.T)
     max_orbital_gradient = float(np.max(np.abs(np.tril(g_pq, k=-1))))
 
-    g = OrbitalStepBlocks.allocate(layout)
-    g.ia[...] = g_pq[virt, clsd].T
-    g.ta[...] = g_pq[virt, acti].T
-    g.it[...] = g_pq[acti, clsd].T
+    g = build_step_from_antisymmetric_matrix(g_pq, mo)
 
-    h_g_diag = integrals.h_frz.diagonal() + g_pq_aux.diagonal()
+    h_g_diag = h_frz.diagonal() + g_pq_aux.diagonal()
     closed_diag = h_g_diag[clsd]
     active_diag = h_g_diag[acti]
     virtual_diag = h_g_diag[virt]
-    opdm_diag = opdm.diagonal()
+    opdm_diag = density_terms.opdm.diagonal()
 
     hpi_active_diag = hpi[acti, :].diagonal()
     jpi_active_diag = jpi[acti, :].diagonal()

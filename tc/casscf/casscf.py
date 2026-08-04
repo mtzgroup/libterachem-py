@@ -1,24 +1,28 @@
 from .hook import HookRegistry
 from .orbitals import reorder_orbitals, reorthogonalize_blockwise
 from .integrals import build_casscf_integrals
-from .ci import CISolver, pack_active_space_info
-from .converger import TwoStep, CASSCFConverger, CASSCFConvergerContext
+from .ci.util import pack_active_space_info
+from .ci.protocol import CISolver, CIResult
+from .converger import TwoStep, CASSCFConverger
+from .converger.protocol import CASSCFConvergerContext
+from .session import CASSCFSession
+from .integrals import CASSCFIntegrals
 from .protocol import (
     ActiveSpace,
     CASSCFResult,
     CASSCFRuntime,
     MOPartition,
+    PreCASSCFData,
 )
 from tc.scf.session import SCFSession
 from tc.scf.util import Tabulator
 from terachem_util.integral import IntWrapper
-from terachem_util.system import System
 from terachem_util.typing import NDArrayf64
 
 from attrs import define, Factory, field, evolve
-import numpy as np
 import logging
-from typing import Any
+from contextlib import contextmanager
+from typing import Any, Iterator, cast
 
 logger = logging.getLogger(__name__)
 
@@ -36,13 +40,36 @@ class CASSCF:
         self._hooks.register(self.converger)
 
     def run(self, session: SCFSession[Any, NDArrayf64]) -> CASSCFResult:
-        pre, r = session.prescf_data, session.result
-        mol, intw = session.mol, session.intw
-        assert session.method.restricted, (
+        with self.session(session) as casscf_session:
+            return casscf_session.result
+
+    @contextmanager
+    def session(
+        self, scf_session: SCFSession[Any, NDArrayf64]
+    ) -> Iterator[CASSCFSession]:
+        pre, r = scf_session.prescf_data, scf_session.result
+        mol, intw = scf_session.mol, scf_session.intw
+        assert scf_session.method.restricted, (
             "CASSCF supports restricted SCF references only"
         )
         runtime, mo = self.prepare_initial_orbitals(r.mo_coeff, r.mo_energy, pre.s)
-        return self._run_macro_loop(intw, mol, pre.hcore, pre.e_nuc, pre.s, runtime, mo)
+        pre_data = PreCASSCFData(
+            hcore=pre.hcore,
+            e_nuc=pre.e_nuc,
+            overlap=pre.s,
+            mo=mo,
+        )
+        active_space_info = pack_active_space_info(mo, mol)
+        session = CASSCFSession(
+            mol,
+            self.method,
+            intw,
+            pre_data,
+            lambda: self._run_macro_loop(intw, pre_data, runtime),
+        )
+
+        with self.method.use(active_space_info, mo):
+            yield session
 
     def prepare_initial_orbitals(
         self,
@@ -64,12 +91,8 @@ class CASSCF:
     def _run_macro_loop(
         self,
         intw: IntWrapper,
-        mol: System,
-        hcore: NDArrayf64,
-        e_nuc: float,
-        overlap: NDArrayf64,
+        pre_data: PreCASSCFData,
         runtime: CASSCFRuntime,
-        mo: MOPartition,
     ) -> CASSCFResult:
         tab = Tabulator()
         tab.add_field(
@@ -82,25 +105,22 @@ class CASSCF:
         logger.info(tab.sprint_header())
 
         energy_prev = 0.0
-        sa_energy = np.inf
-        state_energies: NDArrayf64 = np.array([np.nan])
         converged = False
 
         self.converger.reset()
-        ctx = CASSCFConvergerContext(intw=intw, overlap=overlap, mo=mo)
-        asi = pack_active_space_info(mo, mol)
+        integrals, ci = cast(CASSCFIntegrals, None), cast(CIResult, None)
+        ctx = CASSCFConvergerContext(
+            intw=intw, overlap=pre_data.overlap, mo=pre_data.mo
+        )
         for cycle in range(1, self.max_macro_iter + 1):
             with tab.add_timing("t"):
                 integrals = build_casscf_integrals(
-                    intw, mo, runtime.mo_coeff, hcore, e_nuc
+                    intw, pre_data.mo, runtime.mo_coeff, pre_data.hcore, pre_data.e_nuc
                 )
-                ci = self.method.solve(asi, integrals, runtime.mo_energy)
+                ci = self.method.solve(integrals, runtime.mo_energy)
                 sa_energy = ci.sa_energy
                 de = sa_energy - energy_prev
                 cr = self.converger.step(ctx, runtime, integrals, ci, de, cycle, tab)
-
-            runtime = evolve(runtime, mo_coeff=cr.mo_coeff)
-            state_energies = ci.state_energies
 
             tab.add_value(iter=cycle, de=de, e=sa_energy)
             logger.info(tab.sprint())
@@ -109,17 +129,17 @@ class CASSCF:
             if converged:
                 break
 
+            runtime = evolve(runtime, mo_coeff=cr.mo_coeff)
             energy_prev = sa_energy
-
         else:
             logger.warning(
                 f"CASSCF did not converge after {self.max_macro_iter} macro iterations"
             )
 
         return CASSCFResult(
-            energy=sa_energy,
-            state_energies=state_energies,
-            mo_coeff=runtime.mo_coeff,
-            mo_energy=runtime.mo_energy,
+            energy=ci.sa_energy,
+            runtime=runtime,
+            integrals=integrals,
+            ci_result=ci,
             converged=converged,
         )

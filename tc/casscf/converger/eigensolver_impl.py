@@ -1,3 +1,4 @@
+from ..regularization import safe_reciprocal
 from terachem_util.typing import NDArrayf64
 
 from attrs import frozen
@@ -167,8 +168,4 @@ def _apply_diagonal_preconditioner(
     theta: float,
     floor: float = 1.0e-8,
 ) -> NDArrayf64:
-    denom = diag - theta
-    denom_safe = np.where(
-        np.abs(denom) < floor, np.where(denom >= 0.0, floor, -floor), denom
-    )
-    return resid / denom_safe
+    return safe_reciprocal(diag - theta, resid, floor)

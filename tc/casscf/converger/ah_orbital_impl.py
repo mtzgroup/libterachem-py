@@ -1,24 +1,18 @@
-from .eigensolver_impl import (
-    SmallestEigenpairResult,
-    solve_smallest_eigenpair,
-)
-from .ah_sigma_impl import (
-    SigmaStrategy,
+from .eigensolver_impl import SmallestEigenpairResult, solve_smallest_eigenpair
+from .orbital_step_impl import build_diagonal_orbital_step
+from ..ci.protocol import CIResult
+from ..integrals import CASSCFIntegrals
+from ..orbital_response import OrbitalStepBlocks, OrbitalStepLayout
+from ..protocol import MOPartition
+from ..regularization import signed_floor
+from ..response.ah_sigma_impl import (
+    AHInvariantCache,
     AnalyticOrbitalSigma,
     SigmaContext,
-    AHInvariantCache,
+    SigmaStrategy,
     build_augmented_orbital_ah_operator,
 )
-from .orbital_grad_impl import OrbitalGradient, build_orbital_gradient
-from .orbital_step_impl import (
-    OrbitalStepBlocks,
-    OrbitalStepLayout,
-    build_diagonal_orbital_step,
-)
-from .tensor_ops import signed_floor
-from ..ci import CIResult
-from ..integrals import CASSCFIntegrals
-from ..protocol import MOPartition
+from ..response.orbital_grad_impl import OrbitalGradient, build_orbital_gradient
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64
 
@@ -78,7 +72,12 @@ def orbital_only_augmented_hessian_step(
         sigma_strategy = AnalyticOrbitalSigma()
 
     grad = build_orbital_gradient(
-        intw, integrals, mo, mo_coeff, ci_result.opdm, ci_result.tpdm
+        intw,
+        mo_coeff,
+        integrals,
+        mo,
+        ci_result.opdm,
+        ci_result.tpdm,
     )
     g_blocks = grad.g
     hdiag_blocks = OrbitalStepBlocks(
@@ -118,7 +117,7 @@ def canonicalize_augmented_step(
 ) -> tuple[float, NDArrayf64]:
     if abs(alpha) < alpha_floor:
         return np.nan, x
-    return 1.0, x / alpha
+    return 1.0, -x / alpha
 
 
 def _build_ah_eig_initial_guess(layout: OrbitalStepLayout) -> NDArrayf64:

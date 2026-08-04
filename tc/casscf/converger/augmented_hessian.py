@@ -5,7 +5,7 @@ from .ah_orbital_impl import (
 )
 from .orbital_step_impl import apply_orbital_step_blocks
 from .protocol import CASSCFConverger, CASSCFConvergerContext, ConvergerResult
-from ..ci import CIResult
+from ..ci.protocol import CIResult
 from ..integrals import CASSCFIntegrals
 from ..orbitals import reorthogonalize_blockwise
 from ..protocol import CASSCFRuntime

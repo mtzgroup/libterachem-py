@@ -7,7 +7,7 @@ from typing import Protocol, TYPE_CHECKING
 
 
 if TYPE_CHECKING:
-    from ..ci import CIResult
+    from ..ci.protocol import CIResult
     from ..integrals import CASSCFIntegrals
     from tc.scf.util import Tabulator
     from terachem_util.integral import IntWrapper

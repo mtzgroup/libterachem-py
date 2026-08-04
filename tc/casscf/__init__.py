@@ -1,4 +1,4 @@
-from .protocol import ActiveSpace, CASSCFResult
+from .protocol import ActiveSpace
 from .casscf import CASSCF
 
-__all__ = ["ActiveSpace", "CASSCFResult", "CASSCF"]
+__all__ = ["ActiveSpace", "CASSCF"]

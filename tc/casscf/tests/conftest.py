@@ -1,6 +1,8 @@
-from terachem_util import use, gpubox
+from terachem_util.context import use, gpubox
 from terachem_util.system import System
 import pytest
+
+from ._test_utils import H2
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -11,4 +13,4 @@ def gpu_context():
 
 @pytest.fixture
 def h2() -> System:
-    return System.from_str("H 0.0 0.0 0.0\nH 0.0 0.0 0.74").with_(spinmult=1)
+    return H2

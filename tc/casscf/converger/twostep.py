@@ -1,11 +1,12 @@
 from .diis_impl import MacroDIIS
-from .orbital_grad_impl import build_orbital_gradient
 from .orbital_step_impl import apply_orbital_step
+from ..orbital_response import OrbitalStepBlocks
 from .protocol import CASSCFConverger, CASSCFConvergerContext, ConvergerResult
+from ..response.orbital_grad_impl import build_orbital_gradient
 from ..orbitals import reorthogonalize_blockwise
 from ..protocol import CASSCFRuntime
 from ..integrals import CASSCFIntegrals
-from ..ci import CIResult
+from ..ci.protocol import CIResult
 from tc.scf.util import Tabulator
 
 from attrs import define, field
@@ -41,14 +42,15 @@ class TwoStep(CASSCFConverger):
     ) -> ConvergerResult:
         grad = build_orbital_gradient(
             ctx.intw,
+            runtime.mo_coeff,
             integrals,
             ctx.mo,
-            runtime.mo_coeff,
             ci_result.opdm,
             ci_result.tpdm,
         )
+        g = OrbitalStepBlocks(-grad.g.x, grad.g.layout)
         mo_next, _ = apply_orbital_step(
-            runtime.mo_coeff, grad.g, grad.b, ctx.mo, self.hessian_floor
+            runtime.mo_coeff, g, grad.b, ctx.mo, self.hessian_floor
         )
         self._diis.add_iteration(mo_next, grad.g_pq)
         if cycle >= self.diis_start:

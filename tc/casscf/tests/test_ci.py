@@ -1,16 +1,10 @@
-from tc.casscf.ci import pack_active_space_info
 from tc.casscf.ci.direct import DirectCI
-from tc.casscf.integrals import build_casscf_integrals
-from tc.casscf.protocol import MOPartition
-from terachem_util.integral import IntOptions, use_integral
-from terachem_util.linalg import diagonalize_fock
 from terachem_util.system import System
 
 import numpy as np
 import pytest
 
-H2 = System.from_str("H 0.0 0.0 0.0\nH 0.0 0.0 0.74").with_(spinmult=1)
-H3 = System.from_str("H 0.0 0.0 0.0\nH 0.0 0.0 0.74\nH 0.0 0.0 1.48").with_(spinmult=2)
+from ._test_utils import H2, H3, build_ci_workspace
 
 
 @pytest.mark.parametrize(
@@ -27,20 +21,13 @@ def test_ci_result_and_integrals(
     nocc: tuple[int, int],
     root_spaces: dict[int, int],
     expected_trace: float,
-) -> None:
-    with use_integral(mol, "sto-3g", opts=IntOptions().double()) as intw:
-        hcore = intw.build_hcore()
-        e_nuc = intw.nn_repulsion()
-        _, x = intw.compute_overlap()
-        mo_energy, mo_coeff = diagonalize_fock(hcore, x)
-        nc, na = nocc
-        _, nmo = mo_coeff.shape
-        mo = MOPartition(n_closed=nc, n_active=na, nmo=nmo)
-        active_space_info = pack_active_space_info(mo, mol)
-        integrals = build_casscf_integrals(intw, mo, mo_coeff, hcore, e_nuc)
-        result = DirectCI(root_spaces=root_spaces).solve(
-            active_space_info, integrals, mo_energy
-        )
+):
+    solver = DirectCI(root_spaces=root_spaces)
+    nc, na = nocc
+    with build_ci_workspace(mol, solver, n_closed=nc, n_active=na) as workspace:
+        result = workspace.solve()
+        integrals = workspace.integrals
+        nmo = workspace.mo.nmo
 
     assert integrals.h_frz.shape == (nmo, nmo)
     assert integrals.v_tuvw.shape == (na * na, na * na)
@@ -52,3 +39,14 @@ def test_ci_result_and_integrals(
     g = result.tpdm.reshape((na, na, na, na))
     assert np.allclose(g, g.transpose((1, 0, 3, 2)), atol=1e-10)
     assert np.allclose(g, g.transpose((2, 3, 0, 1)), atol=1e-10)
+
+
+def test_direct_ci_repeated_solve_is_stable_within_single_cibox_session():
+    solver = DirectCI(root_spaces={2: 1})
+    with build_ci_workspace(H3, solver, n_closed=0, n_active=3) as workspace:
+        result1 = workspace.solve()
+        result2 = workspace.solve()
+
+    assert np.allclose(result2.state_energies, result1.state_energies, atol=1e-12)
+    assert np.allclose(result2.opdm, result1.opdm, atol=1e-12)
+    assert np.allclose(result2.tpdm, result1.tpdm, atol=1e-12)

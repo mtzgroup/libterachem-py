@@ -1,26 +1,18 @@
 from .state_average import FixedWeights, StateAverage
 from .util import root_spaces_converter
-from .protocol import (
-    CIIntegrals,
-    CIResult,
-    CISolver,
-    RootSpaces,
-    SpinMultiplicity,
-)
+from .protocol import CIIntegrals, CIResult, CISolver, RootSpaces, SpinMultiplicity
+from ..density import symmetrize_active_pair_tensor, symmetrize_opdm
+from ..protocol import MOPartition
 from terachem import cibox
-from terachem.types.cibox import ActiveSpaceInfo, DavidsonOptions, CiSolveRequest
-from terachem_util.context import use
-from terachem_util.ci import (
-    cibox as _cibox,
-    declare_cibox_options,
-    declare_davidson_options,
-)
+from terachem.types.cibox import ActiveSpaceInfo, CIBoxOptions, CiSolveRequest
+from terachem_util.ci import declare_cibox_options, declare_davidson_options
+from terachem_util.context import use, cibox as _cibox
 from terachem_util.typing import NDArrayf64
 
 from attrs import Factory, define, field
 import numpy as np
 
-from typing import Callable
+from typing import ContextManager
 
 
 @define
@@ -29,30 +21,29 @@ class DirectCI(CISolver):
         factory=lambda: {SpinMultiplicity.SINGLET: 1}, converter=root_spaces_converter
     )
     state_average: StateAverage = Factory(FixedWeights)
-    set_davidson_options: Callable[[DavidsonOptions], None] = lambda _: None
+    _mo: MOPartition = field(init=False)
+    _req: CiSolveRequest = field(init=False)
 
-    def solve(
-        self,
-        active_space_info: ActiveSpaceInfo,
-        integrals: CIIntegrals,
-        mo_energy: NDArrayf64,
-    ) -> CIResult:
-        assert len(mo_energy) == len(integrals.h_frz), "mo_energy/Hfrz shape mismatch"
+    def use(
+        self, active_space_info: ActiveSpaceInfo, mo: MOPartition
+    ) -> ContextManager[None]:
+        self._mo = mo
+        opts = build_cibox_options(self.root_spaces)
+        self._req = CiSolveRequest.from_options(opts)
+        return use(_cibox(active_space_info, mo.nmo, opts))
 
-        cibox_opt = _build_cibox_options(self.root_spaces, self.set_davidson_options)
-        req = CiSolveRequest.from_options(cibox_opt)
-        na = active_space_info.num_active_orbitals
-        with use(_cibox(active_space_info, nmo=len(mo_energy), cibox_opt=cibox_opt)):
-            cibox.load_hamiltonian(integrals.h_frz, integrals.v_tuvw)
-            n_states = cibox_opt.num_states
-            n_dets = cibox.get_n_dets()
-            state_energies = np.empty((n_states,), dtype=np.float64)
-            ci_vectors = np.empty((n_states, n_dets), dtype=np.float64)
-            cibox.diagonalize_h_direct(
-                req, ci_vectors, state_energies, mo_energy, integrals.e_core
-            )
-            state_weights = self.state_average.resolve(self.root_spaces, state_energies)
-            opdm, tpdm = compute_state_averaged_rdms(na, ci_vectors, state_weights)
+    def solve(self, integrals: CIIntegrals, mo_energy: NDArrayf64) -> CIResult:
+        cibox.load_hamiltonian(integrals.h_frz, integrals.v_tuvw)
+        n_states = sum(self.root_spaces.values())
+        n_dets = cibox.get_n_dets()
+        state_energies = np.empty((n_states,), dtype=np.float64)
+        ci_vectors = np.empty((n_states, n_dets), dtype=np.float64)
+        cibox.diagonalize_h_direct(
+            self._req, ci_vectors, state_energies, mo_energy, integrals.e_core
+        )
+        na = self._mo.n_active
+        state_weights = self.state_average.resolve(self.root_spaces, state_energies)
+        opdm, tpdm = compute_state_averaged_rdms(na, ci_vectors, state_weights)
 
         sa_energy = float(np.dot(state_weights, state_energies))
         return CIResult(
@@ -60,6 +51,7 @@ class DirectCI(CISolver):
             ci_vectors=ci_vectors,
             opdm=opdm,
             tpdm=tpdm,
+            state_weights=state_weights,
             sa_energy=sa_energy,
         )
 
@@ -84,32 +76,17 @@ def compute_state_averaged_rdms(
         opdm += w * opdm_tmp
         tpdm += w * tpdm_tmp
 
-    opdm = _symmetrize_opdm(opdm)
-    tpdm = _symmetrize_tpdm(tpdm)
+    opdm = symmetrize_opdm(opdm)
+    tpdm = symmetrize_active_pair_tensor(tpdm)
     return opdm, tpdm.reshape((n_active * n_active, n_active * n_active))
 
 
-def _build_cibox_options(
-    root_spaces: RootSpaces, dav_cb: Callable[[DavidsonOptions], None]
-):
+def build_cibox_options(root_spaces: RootSpaces) -> CIBoxOptions:
     with declare_cibox_options() as cibox_opt:
         for multiplicity, num_roots in root_spaces.items():
             label = multiplicity.name.lower()
             setattr(cibox_opt, f"num_{label}s", num_roots)
     with declare_davidson_options(cibox_opt) as dav_opt:
         dav_opt.max_iter = 100
-        dav_cb(dav_opt)
+        dav_opt.timings = 0
     return cibox_opt
-
-
-def _symmetrize_opdm(opdm: NDArrayf64) -> NDArrayf64:
-    return 0.5 * (opdm + opdm.T)
-
-
-def _symmetrize_tpdm(tpdm: NDArrayf64) -> NDArrayf64:
-    return 0.25 * (
-        tpdm
-        + tpdm.transpose((1, 0, 3, 2))
-        + tpdm.transpose((2, 3, 0, 1))
-        + tpdm.transpose((3, 2, 1, 0))
-    )
