@@ -23,8 +23,10 @@ These are usually set up if you have a TeraChem module loaded.
 
 #### Setup
 
-Make sure that
-- `${TeraChem_src}` (default to `..`) is pointing to the TeraChem source directory.
+```bash
+cp .env.example .env
+# edit .env to fill in the paths
+```
 
 We use `pixi` ([installation](https://pixi.prefix.dev/latest/installation/)) to manage the development environment.
 

@@ -22,10 +22,11 @@ class CustomBuildHook(BuildHookInterface):
 class CustomMetadataHook(MetadataHookInterface):
     def update(self, metadata):
         base_version = self.config.get("base_version")
-        cuda_major = find_cuda_major()
-        if cuda_major is None:
+        lib = find_lib()
+        if lib is None:
             metadata["version"] = base_version
             return
+        cuda_major = find_cuda_major(lib)
         metadata["version"] = f"{base_version}+cuda{cuda_major}"
 
 
@@ -39,24 +40,22 @@ def find_lib():
     return libs[0]
 
 
-@cache
-def find_cuda_major():
-    proc = subprocess.run(["nvcc", "--version"], capture_output=True, text=True)
-    if proc.returncode != 0:
-        return None
-    match = re.search(r"release (\d+)\.\d+", proc.stdout)
-    if match is None:
-        return None
+def find_cuda_major(lib):
+    match = re.search(r"\blibcudart\.so\.(\d+)\b", inspect_elf(lib))
+    assert match is not None, f"No CUDA runtime dependency found in {lib}"
     return match.group(1)
 
 
 def get_glibc_spec(lib):
-    libstrs = subprocess.run(
-        ["strings", str(lib)], capture_output=True, encoding="utf-8"
+    glibc_vers = re.findall(r"\bGLIBC_(\d+(?:\.\d+)+)\b", inspect_elf(lib))
+    return str(max(version.parse(v) for v in glibc_vers))
+
+
+@cache
+def inspect_elf(lib):
+    return subprocess.run(
+        ["readelf", "--dynamic", "--version-info", str(lib)],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
-    glibc_vers = [
-        version.parse(ls.removeprefix("GLIBC_"))
-        for ls in libstrs.splitlines()
-        if ls.startswith("GLIBC_")
-    ]
-    return str(max(glibc_vers))

@@ -40,6 +40,9 @@ hooks.custom = { base_version = "2025.10.0" } # hatch_build.py handles the versi
 channels = ["conda-forge"]
 platforms = ["linux-64"]
 
+[tool.pixi.activation]
+scripts = ["load_env.sh"]
+
 [tool.pixi.tasks]
 generate = "make generate"
 compile = "make -j$(nproc)"
@@ -55,17 +58,14 @@ pyscf = "*"
 
 [tool.pixi.feature.libtcpy-dev.dependencies]
 abseil-cpp = "*"  # for `bear`
-attrs = "*"
 bear = "*"
 cuda-version = "12.9.*"
 cupy = "*"
 hatch = "*"
-numpy = "*"
 pre-commit = "*"
 pybind11 = "*"
 pytest = "*"
 python-clang = "*"
-scipy = "*"
 
 [tool.pixi.feature.py314.dependencies]
 python = "3.14.*"
@@ -79,3 +79,6 @@ default = ["py314", "libtcpy-dev"]
 py314 = ["py314", "libtcpy-dev"]
 py313 = ["py313", "libtcpy-dev"]
 py312 = ["py312", "libtcpy-dev"]
+
+[tool.ruff.lint]
+ignore = ["I001"]
