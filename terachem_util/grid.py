@@ -1,20 +1,16 @@
 """Molecular grid types and builders (DFT and THC)."""
 
 from itertools import chain
-from pathlib import Path
 
 import numpy as np
-from os import environ
 from attrs import frozen
 from terachem import gridbox
 
 from .data import atomic_radius, atomic_row
 from .system import System
-from .typing import NDArrayf64, NDArrayi32
 from .units import Bohr
-
-
-TERACHEM_BUILD_PATH = Path(environ["TeraChem"])
+from .path import get_terachem_path
+from .typing import NDArrayf64, NDArrayi32
 
 
 @frozen
@@ -108,7 +104,7 @@ def build_thc_grid(
     atom_z = np.asarray(mol.charges, dtype=np.int32)
 
     if grid_dir is None:
-        grid_dir = str(TERACHEM_BUILD_PATH)
+        grid_dir = str(get_terachem_path())
     if rotation is None:
         rotation = np.eye(3, dtype=np.float64).reshape(-1)
 

@@ -1,15 +1,15 @@
-from pathlib import Path
 from os import environ
 from itertools import islice, chain
 from functools import cache
-from typing import Self, Protocol, Callable
+from collections.abc import Callable
+from typing import Self, Protocol
 
 from attrs import define
 import numpy as np
 
+from .path import get_terachem_path
 from .typing import NDArrayf64, NDArrayInt
 
-BASIS_PATH = Path(environ["TeraChem"]) / "basis"
 
 # Angular momentum mapping
 ANGL_INT_TO_LETTER = {0: "s", 1: "p", 2: "d", 3: "f", 4: "g", 5: "h"}
@@ -43,7 +43,7 @@ def parse_basis_file(fh, *, max_angmom: int):
 
 @cache
 def load_basis(basis_name: str, *, max_angmom: int):
-    with open(BASIS_PATH / basis_name, "r") as fh:
+    with open(get_terachem_path() / "basis" / basis_name, "r") as fh:
         return parse_basis_file(fh, max_angmom=max_angmom)
 
 
