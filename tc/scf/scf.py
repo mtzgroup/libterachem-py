@@ -10,7 +10,7 @@ from .protocol import (
 from .hook import HookRegistry
 from .converger import SCFConverger, DIIS
 from .session import SCFSession
-from .util import Tabulator, time_integral
+from .util import Tabulator, TimedIntegralWrapper
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper, IntOptions, use_integral
 from terachem_util.typing import FockLike
@@ -77,17 +77,18 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
             t=("Time", "{:5.2f}"),
         )
         self._hooks.hook_scf_prerun(tab)
+        intw = self.intw
         if self.timing:
-            self.intw = time_integral(self.intw, tab, self.method)
+            intw = TimedIntegralWrapper(intw, tab, self.method).cast()
 
-        e_nuc = self.intw.nn_repulsion()
-        hcore = self.intw.build_hcore()
-        s, x = self.intw.compute_overlap()
+        e_nuc = intw.nn_repulsion()
+        hcore = intw.build_hcore()
+        s, x = intw.compute_overlap()
         pre = PreSCFData(e_nuc, hcore, s, x)
-        self._hooks.hook_scf_preloop(self.intw, pre)
+        self._hooks.hook_scf_preloop(intw, pre)
 
         if isinstance(self.guess_fn, GuessIntFn):
-            guess = self.guess_fn.guess_int(self.intw, pre, self.method)
+            guess = self.guess_fn.guess_int(intw, pre, self.method)
         assert guess is not None
         den = guess
         self.converger.reset()
@@ -97,7 +98,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         logger.info(tab.sprint_header())
         for cycle in range(1, self.max_iter + 1):
             with tab.add_timing("t"):
-                fock, energy = self.method.build_fock(self.intw, den, pre.hcore)
+                fock, energy = self.method.build_fock(intw, den, pre.hcore)
                 energy += pre.e_nuc
                 cr = self.converger.step(ctx, fock, energy, den, cycle, tab)
                 den_p = self.method.build_density(cr.mo_coeff, cycle)
