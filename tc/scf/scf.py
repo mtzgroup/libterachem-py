@@ -10,6 +10,7 @@ from .protocol import (
 from .hook import HookRegistry
 from .converger import SCFConverger, DIIS
 from .session import SCFSession
+from .incremental import IncrementalJKIntegralWrapper, has_diffuse_functions
 from .util import Tabulator, TimedIntegralWrapper
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper, IntOptions, use_integral
@@ -39,6 +40,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
     )
     intopts: IntOptions = Factory(IntOptions)
     max_iter: int = 100
+    incremental: bool | None = None
     timing: bool = False
     intw: IntWrapper = field(init=False)
     _hooks: HookRegistry = field(init=False, factory=HookRegistry)
@@ -78,6 +80,10 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         )
         self._hooks.hook_scf_prerun(tab)
         intw = self.intw
+        if self.incremental or (
+            self.incremental is None and not has_diffuse_functions(intw.bi)
+        ):
+            intw = IncrementalJKIntegralWrapper(intw).cast()
         if self.timing:
             intw = TimedIntegralWrapper(intw, tab, self.method).cast()
 
