@@ -1,7 +1,7 @@
 from .hf import RHFConverter, UHFConverter, ROHFConverter
 from .util import Tabulator
-from .protocol import SCFMethod, KParams, DFTLike
-from terachem_util.dft import setup_functionals, FunctionalSpec
+from .protocol import SCFMethod, KParams, DFTLike, FunctionalInitFn
+from terachem_util.dft import setup_functionals as setup_functionals_tc
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, NDArrayf64pair, FockLike
@@ -10,7 +10,8 @@ import numpy as np
 from attrs import define, field
 
 import logging
-from typing import ClassVar, Sequence, Protocol
+from functools import partial
+from typing import ClassVar, Protocol
 
 logger = logging.getLogger(__name__)
 
@@ -23,12 +24,12 @@ class DFTMethod[FockT: FockLike, EffFockT: FockLike](
 
 @define(slots=False)
 class RKSBuilder:
-    functionals: Sequence[FunctionalSpec]
+    setup_functionals: FunctionalInitFn
     k_params: KParams
     _tab: Tabulator = field(init=False)
 
     def _hook_scf_prerun(self, tab: Tabulator) -> None:
-        setup_functionals(*self.functionals)
+        self.setup_functionals()
         tab.add_field(e_xc=("XC Energy", "{:16.10f}"), after="e")
         self._tab = tab
 
@@ -63,25 +64,25 @@ class RKS(RHFConverter, RKSBuilder):
 
 def rks(
     mol: System,
-    functionals: Sequence[FunctionalSpec],
+    setup_functionals: FunctionalInitFn,
     k_params: KParams,
 ) -> DFTMethod[NDArrayf64, NDArrayf64]:
     if mol.n_electrons % 2 != 0:
         raise ValueError("RKS requires an even number of electrons")
     nocc = mol.n_electrons // 2
-    return RKS(functionals=functionals, k_params=k_params, nocc=nocc)
+    return RKS(setup_functionals=setup_functionals, k_params=k_params, nocc=nocc)
 
 
 @define(slots=False)
 class SpinKSFockBuilder:
     """Builds spin-separated Fock matrices (shared by UKS and ROKS)."""
 
-    functionals: Sequence[FunctionalSpec]
+    setup_functionals: FunctionalInitFn
     k_params: KParams
     _tab: Tabulator = field(init=False)
 
     def _hook_scf_prerun(self, tab: Tabulator) -> None:
-        setup_functionals(*self.functionals)
+        self.setup_functionals()
         tab.add_field(e_xc=("XC Energy", "{:16.10f}"), after="e")
         self._tab = tab
 
@@ -122,11 +123,11 @@ class UKS(UHFConverter, SpinKSFockBuilder):
 
 def uks(
     mol: System,
-    functionals: Sequence[FunctionalSpec],
+    setup_functionals: FunctionalInitFn,
     k_params: KParams,
 ) -> DFTMethod[NDArrayf64pair, NDArrayf64pair]:
     return UKS(
-        functionals=functionals,
+        setup_functionals=setup_functionals,
         k_params=k_params,
         nocc=(mol.n_alpha_electrons, mol.n_beta_electrons),
         mix_angle=45.0 if mol.multiplicity == 1 else 0.0,
@@ -142,19 +143,19 @@ class ROKS(ROHFConverter, SpinKSFockBuilder):
 
 def roks(
     mol: System,
-    functionals: Sequence[FunctionalSpec],
+    setup_functionals: FunctionalInitFn,
     k_params: KParams,
 ) -> DFTMethod[NDArrayf64pair, NDArrayf64]:
     na, nb = mol.n_alpha_electrons, mol.n_beta_electrons
     nocc = (nb, na - nb)
     return ROKS(
-        functionals=functionals,
+        setup_functionals=setup_functionals,
         k_params=k_params,
         nocc=nocc,
     )
 
 
-def functional(name: str) -> tuple[Sequence[FunctionalSpec], KParams]:
+def functional(name: str) -> tuple[FunctionalInitFn, KParams]:
     k = KParams()
     # fmt: off
     match name:
@@ -173,7 +174,13 @@ def functional(name: str) -> tuple[Sequence[FunctionalSpec], KParams]:
         case "wb97x":
             fxnls = [("wb97x", 1.0)]
             k.lr, k.fr, k.omega = 0.842294, 0.157706, 0.3
+        case "wb97xd3":
+            fxnls = [("wb97xd3", 1.0)]
+            k.lr, k.fr, k.omega = 0.804272, 0.195728, 0.25
+        case "wb97xvd3":
+            fxnls = [("wb97xvd3", 1.0)]
+            k.lr, k.fr, k.omega = 1 - 0.167, 0.167, 0.3
         case _:
             raise ValueError(f"Unknown functional: {name}")
     # fmt: on
-    return fxnls, k
+    return partial(setup_functionals_tc, *fxnls), k

@@ -6,7 +6,6 @@ from attrs import define
 
 from typing import Protocol, NamedTuple
 from typing import ClassVar, TypeGuard, Any, runtime_checkable
-from collections.abc import Sequence
 
 
 class FockBuilder[FockT: FockLike](Protocol):
@@ -50,6 +49,10 @@ class SCFMethod[FockT: FockLike, EffFockT: FockLike](
     closed_shell: ClassVar[bool]
 
 
+class FunctionalInitFn(Protocol):
+    def __call__(self) -> None: ...
+
+
 @define
 class KParams:
     fr: float = 0.0
@@ -61,7 +64,7 @@ class KParams:
 
 
 class DFTLike(Protocol):
-    functionals: Sequence[tuple[str, float] | tuple[str, float, float]]
+    setup_functionals: FunctionalInitFn
     k_params: KParams
     with_xc: ClassVar[bool] = True
 
