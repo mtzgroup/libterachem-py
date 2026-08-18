@@ -1,0 +1,73 @@
+from .protocol import Integrals, IntOptions
+from ..context import use
+from ..system import PeriodicSystem
+from ..typing import NDArrayf64
+
+from attrs import define
+
+from contextlib import contextmanager
+from collections.abc import Iterator
+
+
+@contextmanager
+def use_dft(intw: Integrals) -> Iterator[Integrals]:
+    from terachem import gridbox, dftbox
+    from ..dft import setup_grid
+
+    system, bi, opts = intw.system, intw.bi, intw.opts
+    with use(gridbox, dftbox):
+        setup_grid(system, bi.shells_by_angmom, opts.grid_type, opts.w_thre)
+        xc = XCIntegralWrapper(opts, isinstance(system, PeriodicSystem))
+        intw.xc_fock = xc.xc_fock
+        intw.uxc_fock = xc.uxc_fock
+        intw.xc_grad = xc.xc_grad
+        intw.uxc_grad = xc.uxc_grad
+        yield intw
+
+
+@define(slots=False)
+class XCIntegralWrapper:
+    opts: IntOptions
+    periodic: bool
+
+    def xc_fock(self, density: NDArrayf64, fock: NDArrayf64) -> tuple[float, float]:
+        from terachem import dftbox
+
+        return dftbox.xc_fock_ground_state(
+            self.opts.thre_xc, self.opts.thre_spdp, density, fock, self.periodic
+        )
+
+    def uxc_fock(
+        self,
+        density_a: NDArrayf64,
+        density_b: NDArrayf64,
+        fock_a: NDArrayf64,
+        fock_b: NDArrayf64,
+    ) -> tuple[float, float]:
+        from terachem import dftbox
+
+        da, db = density_a, density_b
+        fa, fb = fock_a, fock_b
+        return dftbox.uxc_fock_ground_state(
+            self.opts.thre_xc, self.opts.thre_spdp, da, db, fa, fb, self.periodic
+        )
+
+    def xc_grad(self, density: NDArrayf64, grad: NDArrayf64) -> None:
+        from terachem import dftbox
+
+        dftbox.xc_grad_ground_state(
+            self.opts.thre_xc, self.opts.thre_spdp, density, grad, self.periodic
+        )
+
+    def uxc_grad(
+        self,
+        density_a: NDArrayf64,
+        density_b: NDArrayf64,
+        grad: NDArrayf64,
+    ) -> None:
+        from terachem import dftbox
+
+        da, db = density_a, density_b
+        dftbox.uxc_grad_ground_state(
+            self.opts.thre_xc, self.opts.thre_spdp, da, db, grad, self.periodic
+        )
