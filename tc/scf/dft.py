@@ -1,7 +1,10 @@
 from .hf import RHFConverter, UHFConverter, ROHFConverter
 from .util import Tabulator
 from .protocol import SCFMethod, KParams, DFTLike, FunctionalInitFn
-from terachem_util.dft import setup_functionals as setup_functionals_tc
+from terachem_util.dft import (
+    setup_functionals as setup_functionals_builtin,
+    setup_functionals_libxc,
+)
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, NDArrayf64pair, FockLike
@@ -29,7 +32,7 @@ class RKSBuilder:
     _tab: Tabulator = field(init=False)
 
     def _hook_scf_prerun(self, tab: Tabulator) -> None:
-        self.setup_functionals()
+        self.setup_functionals(polarized=False)
         tab.add_field(e_xc=("XC Energy", "{:16.10f}"), after="e")
         self._tab = tab
 
@@ -82,7 +85,7 @@ class SpinKSFockBuilder:
     _tab: Tabulator = field(init=False)
 
     def _hook_scf_prerun(self, tab: Tabulator) -> None:
-        self.setup_functionals()
+        self.setup_functionals(polarized=True)
         tab.add_field(e_xc=("XC Energy", "{:16.10f}"), after="e")
         self._tab = tab
 
@@ -183,4 +186,37 @@ def functional(name: str) -> tuple[FunctionalInitFn, KParams]:
         case _:
             raise ValueError(f"Unknown functional: {name}")
     # fmt: on
-    return partial(setup_functionals_tc, *fxnls), k
+    return lambda *, polarized: setup_functionals_builtin(*fxnls), k
+
+
+def functional_libxc(name: str) -> tuple[FunctionalInitFn, KParams]:
+    k = KParams()
+    mgga = False
+    # fmt: off
+    match name:
+        case "pbe":
+            fxnls = [(101, 1.0), (130, 1.0)]                # GGA_X_PBE, GGA_C_PBE
+        case "blyp":
+            fxnls = [(106, 1.0), (131, 1.0)]                # GGA_X_B88, GGA_C_LYP
+        case "b3lyp":
+            fxnls = [(402, 1.0)]                            # HYB_GGA_XC_B3LYP
+            k.fr = 0.20
+        case "pbe0":
+            fxnls = [(406, 1.0)]                            # HYB_GGA_XC_PBEH
+            k.fr = 0.25
+        case "scan":
+            fxnls = [(263, 1.0), (267, 1.0)]                # MGGA_X_SCAN, MGGA_C_SCAN
+            mgga = True
+        case "tpss":
+            fxnls = [(202, 1.0), (231, 1.0)]                # MGGA_X_TPSS, MGGA_C_TPSS
+            mgga = True
+        case "camb3lyp":
+            fxnls = [(433, 1.0, 0.33, -0.46)]               # HYB_GGA_XC_CAM_B3LYP
+            k.fr, k.lr, k.omega = 0.19, 0.46, 0.33
+        case "wb97x":
+            fxnls = [(464, 1.0, 0.30, -0.842294)]           # HYB_GGA_XC_WB97X
+            k.fr, k.lr, k.omega = 0.157706, 0.842294, 0.30
+        case _:
+            raise ValueError(f"Unknown libxc functional: {name}")
+    # fmt: on
+    return partial(setup_functionals_libxc, *fxnls, contains_mgga=mgga), k

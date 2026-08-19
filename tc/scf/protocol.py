@@ -50,7 +50,7 @@ class SCFMethod[FockT: FockLike, EffFockT: FockLike](
 
 
 class FunctionalInitFn(Protocol):
-    def __call__(self) -> None: ...
+    def __call__(self, *, polarized: bool) -> None: ...
 
 
 @define
