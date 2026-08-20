@@ -56,8 +56,20 @@ class System:
 
 @frozen
 class PeriodicSystem(System):
-    # lattice vectors in Bohr, angles in radians
+    # cell lengths in Bohr, angles in radians
     cell: list[float] = field(kw_only=True)
+
+    @cached_property
+    def lattice(self) -> NDArrayf64:
+        a, b, c, alpha, beta, gamma = self.cell
+        cx = c * np.cos(beta)
+        cy = c * (np.cos(alpha) - np.cos(beta) * np.cos(gamma)) / np.sin(gamma)
+        lattice = [
+            [a, 0.0, 0.0],
+            [b * np.cos(gamma), b * np.sin(gamma), 0.0],
+            [cx, cy, np.sqrt(c * c - cx * cx - cy * cy)],
+        ]
+        return np.array(lattice)
 
     @classmethod
     def from_str(cls, s: str, /, *, unit: str = "Angstrom") -> Self:
