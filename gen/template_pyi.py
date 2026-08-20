@@ -1,6 +1,6 @@
 from .parser.function import Function, Arg
 from .parser.klass import Class
-from .util import make_fn_name, TYPE_CPP2PY, TYPE_EXTRA
+from .util import make_fn_name, TYPE_CPP2PY, TYPE_EXTRA, is_output_ref
 
 from string import Template
 
@@ -57,9 +57,9 @@ def _make_doc(docs: list[str], args: list[Arg]) -> str:
 
 def _make_fn(fn: Function, prefix: str) -> str:
     args, return_type = fn.args, _type_conv(fn.return_type)
-    if any(a.arg_type.endswith("&") for a in args):
-        args = [a for a in args if not a.arg_type.endswith("&")]
-        refargs = [a for a in fn.args if a.arg_type.endswith("&")]
+    if any(is_output_ref(a.arg_type) for a in args):
+        args = [a for a in args if not is_output_ref(a.arg_type)]
+        refargs = [a for a in fn.args if is_output_ref(a.arg_type)]
         return_type = (
             _type_conv(refargs[0].arg_type)
             if len(refargs) == 1

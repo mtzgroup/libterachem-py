@@ -2,7 +2,7 @@ from typing import Generator
 
 from .parser.function import Function, Arg
 from .parser.klass import Class
-from .util import make_fn_name
+from .util import make_fn_name, is_output_ref
 
 from string import Template
 
@@ -102,9 +102,9 @@ def _make_fn(fn: Function, prefix: str, decl: str = "m.def", nspace: str = "") -
             NSPACE=nspace,
             NAME=fn.name,
         )
-    if any(a.arg_type.endswith("&") for a in fn.args):
-        refargs = [a for a in fn.args if a.arg_type.endswith("&")]
-        ordargs = [a for a in fn.args if not a.arg_type.endswith("&")]
+    if any(is_output_ref(a.arg_type) for a in fn.args):
+        refargs = [a for a in fn.args if is_output_ref(a.arg_type)]
+        ordargs = [a for a in fn.args if not is_output_ref(a.arg_type)]
         args, ordargs_names, args_literals = list(zip(*_args_transform(ordargs)))
         argname2ordarg = {arg.name: oan for arg, oan in zip(ordargs, ordargs_names)}
         return TEMP_FUNCTION_REFARGS.substitute(

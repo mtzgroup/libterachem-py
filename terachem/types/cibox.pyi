@@ -159,3 +159,17 @@ class CIBoxOptions:
         key_used: NDArray[np.int32],
         prefix: str,
     ) -> None: ...
+
+class CiSolveRequest:
+    """Per-solve description of which roots to compute."""
+
+    target_states: NDArray[np.int32]
+    core_states: NDArray[np.int32]
+    num_states: int
+    cas_core: bool
+    core_e_thres: float
+    restart: bool
+    restart_file: str
+
+    @staticmethod
+    def from_options(opt: CIBoxOptions) -> CiSolveRequest: ...

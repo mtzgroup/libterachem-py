@@ -1,5 +1,4 @@
 from terachem.types.cibox import ActiveSpaceInfo, CIBoxOptions
-from .typing import NDArrayf64
 
 import numpy as np
 from attrs import define
@@ -97,27 +96,13 @@ def gpubox(
 
 def cibox(
     active_space_info: ActiveSpaceInfo,
-    o_energy: NDArrayf64,
     nmo: int,
     cibox_opt: CIBoxOptions,
-    e_core: float,
-    h_frz: NDArrayf64,
-    v_tuvw: NDArrayf64,
-    use_davidson: bool,
 ) -> TCBox:
     from terachem import cibox as tc_cibox
 
     def _startup():
-        tc_cibox.startup(
-            active_space_info,
-            o_energy,
-            nmo,
-            cibox_opt,
-            e_core,
-            h_frz,
-            v_tuvw,
-            use_davidson,
-        )
+        tc_cibox.startup(active_space_info, nmo, cibox_opt)
 
     def _shutdown():
         tc_cibox.shutdown()

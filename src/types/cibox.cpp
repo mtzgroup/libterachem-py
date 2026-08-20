@@ -79,7 +79,7 @@ void bind_cibox_types(py::module &m) {
         .def_readwrite("solver", &CiBox::CiBoxOptions::Solver)
         .def_property(
             "target_states",
-            [](const CiBox::CiBoxOptions &self) { return py::array_t<int>(7, self.TargetStates); },
+            [](const CiBox::CiBoxOptions &self) { return py::array_t<int>(CiBox::MAX_MULTIPLICITY, self.TargetStates); },
             [](CiBox::CiBoxOptions &self, pycarray_t<int> a) { arri(a).copy_to(self.TargetStates); }
         )
         .def_readwrite("num_singlets", &CiBox::CiBoxOptions::NumSinglets)
@@ -143,4 +143,27 @@ void bind_cibox_types(py::module &m) {
         ) {
             self.ReadStartFile(list_str(val), list_str(name), valid_rows, arri(key_used), prefix);
         }, "val"_a, "name"_a, "valid_rows"_a, "key_used"_a, "prefix"_a);
+
+    py::class_<CiBox::CiSolveRequest>(cibox, "CiSolveRequest")
+        .def(py::init<>())
+        .def_property(
+            "target_states",
+            [](const CiBox::CiSolveRequest &self) { return py::array_t<int>(CiBox::MAX_MULTIPLICITY, self.TargetStates); },
+            [](CiBox::CiSolveRequest &self, pycarray_t<int> a) { arri(a).copy_to(self.TargetStates); }
+        )
+        .def_property(
+            "core_states",
+            [](const CiBox::CiSolveRequest &self) { return py::array_t<int>(CiBox::MAX_MULTIPLICITY, self.CoreStates); },
+            [](CiBox::CiSolveRequest &self, pycarray_t<int> a) { arri(a).copy_to(self.CoreStates); }
+        )
+        .def_readwrite("num_states", &CiBox::CiSolveRequest::NumStates)
+        .def_readwrite("cas_core", &CiBox::CiSolveRequest::CASCore)
+        .def_readwrite("core_e_thres", &CiBox::CiSolveRequest::CoreEThres)
+        .def_readwrite("restart", &CiBox::CiSolveRequest::Restart)
+        .def_property(
+            "restart_file",
+            [](const CiBox::CiSolveRequest &self) { return py::str(self.RestartFile); },
+            [](CiBox::CiSolveRequest &self, const char* val) { strcpy(self.RestartFile, val); }
+        )
+        .def_static("from_options", &CiBox::CiSolveRequest::FromOptions, "opt"_a);
 }

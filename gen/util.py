@@ -20,15 +20,20 @@ TYPE_CPP2PY = {
     "PeriodicParameter": "PeriodicParameter",
     "CiBox::ActiveSpaceInfo": "ActiveSpaceInfo",
     "CiBox::CiBoxOptions": "CIBoxOptions",
+    "CiBox::CiSolveRequest&": "CiSolveRequest",
     "THCFitBox::THCFitBoxParams*": "THCFitBoxParams",
 }
 
 TYPE_EXTRA = {
     "PeriodicBox": "from .types.periodicbox import PeriodicParameter",
-    "CIBox": "from .types.cibox import ActiveSpaceInfo, CIBoxOptions",
+    "CIBox": "from .types.cibox import ActiveSpaceInfo, CIBoxOptions, CiSolveRequest",
     # "THCFitBox": "from .types.thcfitbox import THCFitBoxParams, THCFitBoxMethod, THCFitBoxGridPruneMode",
     "THCFitBox": "from .types.thcfitbox import THCFitBoxParams",
 }
+
+
+def is_output_ref(arg_type: str) -> bool:
+    return arg_type.endswith("&") and not arg_type.startswith("const ")
 
 
 def camel_to_snake(name):
