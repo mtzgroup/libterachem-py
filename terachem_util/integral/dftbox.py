@@ -12,7 +12,7 @@ from collections.abc import Iterator
 @contextmanager
 def use_dft(intw: Integrals) -> Iterator[Integrals]:
     from terachem import gridbox, dftbox
-    from ..dft import setup_grid
+    from ..grid import setup_grid
 
     system, bi, opts = intw.system, intw.bi, intw.opts
     with use(gridbox, dftbox):

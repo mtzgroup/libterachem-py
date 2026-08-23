@@ -221,13 +221,6 @@ class PeriodicIntegralWrapper:
         # The IntBox KGrad routines already include a factor of -0.5
         grad += _g * -2.0
 
-    def xc_fock(self, density: NDArrayf64, fock: NDArrayf64) -> tuple[float, float]:
-        from terachem import dftbox
-
-        return dftbox.xc_fock_ground_state(
-            self.opts.thre_xc, self.opts.thre_spdp, density, fock, True
-        )
-
     @staticmethod
     def _warn_omega(omega: float) -> None:
         if omega != 0.0:

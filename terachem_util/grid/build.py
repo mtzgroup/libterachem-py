@@ -1,16 +1,16 @@
 """Molecular grid types and builders (DFT and THC)."""
 
-from itertools import chain
+from ..data import atomic_radius, atomic_row
+from ..system import System
+from ..units import Bohr
+from ..path import get_terachem_path
+from ..typing import NDArrayf64, NDArrayi32
+from terachem import gridbox
 
 import numpy as np
 from attrs import frozen
-from terachem import gridbox
 
-from .data import atomic_radius, atomic_row
-from .system import System
-from .units import Bohr
-from .path import get_terachem_path
-from .typing import NDArrayf64, NDArrayi32
+from itertools import chain
 
 
 @frozen
