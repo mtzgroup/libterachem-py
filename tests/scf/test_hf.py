@@ -103,14 +103,14 @@ DIIS_HF_CASES = dict(
 def test_diis_hf(
     system,
     charge_mult,
-    method_factory: Callable[[System], SCFMethod],
+    method_factory: Callable[[], SCFMethod],
     scf_opts: dict,
     expected_energy,
     expected_gradient,
 ):
     charge, mult = charge_mult
     mol = System.from_str(system).with_(charge=charge, spinmult=mult)
-    method = method_factory(mol)
+    method = method_factory()
     scf = SCF(
         mol, converger=DIIS(), method=method, intopts=IntOptions().double(), **scf_opts
     )

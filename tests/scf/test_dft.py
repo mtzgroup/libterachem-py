@@ -81,7 +81,7 @@ def test_dft(
     charge, mult = charge_mult
     mol = System.from_str(system).with_(charge=charge, spinmult=mult)
     method_factory, name = method_params
-    method = method_factory(mol, *functional(name))
+    method = method_factory(*functional(name))
     scf = SCF(
         mol, converger=DIIS(), method=method, intopts=IntOptions().double(), **scf_opts
     )

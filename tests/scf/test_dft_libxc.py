@@ -60,7 +60,7 @@ def test_dft_libxc(charge_mult, method_params, expected_energy, expected_gradien
     charge, mult = charge_mult
     mol = System.from_str(GEOM_H2O).with_(charge=charge, spinmult=mult)
     method_factory, name = method_params
-    method = method_factory(mol, *functional_libxc(name))
+    method = method_factory(*functional_libxc(name))
     scf = SCF(
         mol,
         "def2-sv_p",

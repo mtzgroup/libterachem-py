@@ -92,7 +92,7 @@ def atomic_uhf_density(
     scf = SCF(
         atom_mol,
         basis=basis,
-        method=uhf(atom_mol),
+        method=uhf(),
         converger=DIIS(),
         guess_fn=hcore_guess,
         intopts=intopts,

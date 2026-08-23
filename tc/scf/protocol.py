@@ -21,6 +21,10 @@ class FockBuilder[FockT: FockLike](Protocol):
 
 
 class FockConverter[FockT: FockLike, EffFockT: FockLike](Protocol):
+    def resolve_occupation(self, n_alpha: int, n_beta: int) -> None:
+        """Calculate orbital occupation from (n_alpha, n_beta) counts."""
+        ...
+
     def effective_fock(
         self,
         fock: FockT,

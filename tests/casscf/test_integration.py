@@ -11,7 +11,7 @@ from attrs import frozen
 import numpy as np
 import pytest
 
-from typing import Callable
+from collections.abc import Callable
 
 INTOPTS = IntOptions(thre_spdp=1e-6, thre_all=1e-14)
 DEFAULT_MAX_MACRO_ITER = 50
@@ -21,7 +21,7 @@ DEFAULT_MAX_MACRO_ITER = 50
 class IntegrationCase:
     mol: System
     basis: str
-    scf_method: Callable[[System], SCFMethod]
+    scf_method: Callable[[], SCFMethod]
     active_space: ActiveSpace
     ci_solver: DirectCI
     converger: CASSCFConverger
@@ -127,7 +127,7 @@ def test_casscf_integration_case(case: IntegrationCase) -> None:
     scf = SCF(
         mol=case.mol,
         basis=case.basis,
-        method=case.scf_method(case.mol),
+        method=case.scf_method(),
         intopts=INTOPTS,
     )
     casscf = CASSCF(

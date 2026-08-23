@@ -1,11 +1,10 @@
 from .protocol import SCFMethod
-from terachem_util.system import System
 from terachem_util.linalg import diagonalize_fock, build_density
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, NDArrayf64pair
 
 import numpy as np
-from attrs import define
+from attrs import define, field
 
 import logging
 from typing import ClassVar
@@ -32,7 +31,14 @@ class RHFBuilder:
 
 @define
 class RHFConverter:
-    nocc: int
+    nocc: int = field(init=False)
+
+    def resolve_occupation(self, n_alpha: int, n_beta: int) -> None:
+        if n_alpha != n_beta:
+            raise ValueError(
+                "Restricted closed-shell method requires an even number of electrons"
+            )
+        self.nocc = n_alpha
 
     def effective_fock(_self, fock: NDArrayf64, s, x, cycle) -> NDArrayf64:
         return fock
@@ -51,13 +57,8 @@ class RHF(RHFBuilder, RHFConverter):
     closed_shell: ClassVar[bool] = True
 
 
-def rhf(
-    mol: System,
-) -> SCFMethod[NDArrayf64, NDArrayf64]:
-    if mol.n_electrons % 2 != 0:
-        raise ValueError("RHF requires an even number of electrons")
-    nocc = mol.n_electrons // 2
-    return RHF(nocc=nocc)
+def rhf() -> SCFMethod[NDArrayf64, NDArrayf64]:
+    return RHF()
 
 
 class SpinFockBuilder:
@@ -90,8 +91,13 @@ class SpinFockBuilder:
 
 @define
 class UHFConverter:
-    nocc: tuple[int, int]
-    mix_angle: float = 0.0
+    mix_angle: float | None = None
+    nocc: tuple[int, int] = field(init=False)
+
+    def resolve_occupation(self, n_alpha: int, n_beta: int) -> None:
+        self.nocc = (n_alpha, n_beta)
+        if self.mix_angle is None:
+            self.mix_angle = 45.0 if n_alpha == n_beta else 0.0
 
     def effective_fock(_self, fock: NDArrayf64pair, s, x, cycle) -> NDArrayf64pair:
         return fock
@@ -107,7 +113,7 @@ class UHFConverter:
     def build_density(self, mo_coeff: NDArrayf64pair, cycle: int) -> NDArrayf64pair:
         ca, cb = mo_coeff
         na, nb = self.nocc
-        if self.mix_angle != 0.0 and cycle == 1:
+        if self.mix_angle and self.mix_angle != 0.0 and cycle == 1:
             UHFConverter._mix_frontier_orbitals(ca, na, self.mix_angle)
         da = build_density(ca, na, restricted=False)
         db = build_density(cb, nb, restricted=False)
@@ -134,13 +140,8 @@ class UHF(SpinFockBuilder, UHFConverter):
     closed_shell: ClassVar[bool] = False
 
 
-def uhf(
-    mol: System,
-) -> SCFMethod[NDArrayf64pair, NDArrayf64pair]:
-    return UHF(
-        nocc=(mol.n_alpha_electrons, mol.n_beta_electrons),
-        mix_angle=45.0 if mol.multiplicity == 1 else 0.0,
-    )
+def uhf(mix_angle: float | None = None) -> SCFMethod[NDArrayf64pair, NDArrayf64pair]:
+    return UHF(mix_angle=mix_angle)
 
 
 @define
@@ -151,9 +152,12 @@ class ROHFConverter:
     effective Fock to maintain spatial orbital degeneracy.
     """
 
-    nocc: tuple[int, int]
     # cached orbitals for Roothaan effective Fock construction
     _c: NDArrayf64 | None = None
+    nocc: tuple[int, int] = field(init=False)
+
+    def resolve_occupation(self, n_alpha: int, n_beta: int) -> None:
+        self.nocc = (n_beta, n_alpha - n_beta)
 
     def effective_fock(
         self,
@@ -228,9 +232,5 @@ class ROHF(SpinFockBuilder, ROHFConverter):
     closed_shell: ClassVar[bool] = False
 
 
-def rohf(
-    mol: System,
-) -> SCFMethod[NDArrayf64pair, NDArrayf64]:
-    na, nb = mol.n_alpha_electrons, mol.n_beta_electrons
-    nocc = (nb, na - nb)
-    return ROHF(nocc=nocc)
+def rohf() -> SCFMethod[NDArrayf64pair, NDArrayf64]:
+    return ROHF()

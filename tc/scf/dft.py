@@ -5,7 +5,6 @@ from terachem_util.dft import (
     setup_functionals as setup_functionals_builtin,
     setup_functionals_libxc,
 )
-from terachem_util.system import System
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, NDArrayf64pair, FockLike
 
@@ -66,14 +65,10 @@ class RKS(RHFConverter, RKSBuilder):
 
 
 def rks(
-    mol: System,
     setup_functionals: FunctionalInitFn,
     k_params: KParams,
 ) -> DFTMethod[NDArrayf64, NDArrayf64]:
-    if mol.n_electrons % 2 != 0:
-        raise ValueError("RKS requires an even number of electrons")
-    nocc = mol.n_electrons // 2
-    return RKS(setup_functionals=setup_functionals, k_params=k_params, nocc=nocc)
+    return RKS(setup_functionals=setup_functionals, k_params=k_params)
 
 
 @define(slots=False)
@@ -125,15 +120,14 @@ class UKS(UHFConverter, SpinKSFockBuilder):
 
 
 def uks(
-    mol: System,
     setup_functionals: FunctionalInitFn,
     k_params: KParams,
+    mix_angle: float | None = None,
 ) -> DFTMethod[NDArrayf64pair, NDArrayf64pair]:
     return UKS(
         setup_functionals=setup_functionals,
         k_params=k_params,
-        nocc=(mol.n_alpha_electrons, mol.n_beta_electrons),
-        mix_angle=45.0 if mol.multiplicity == 1 else 0.0,
+        mix_angle=mix_angle,
     )
 
 
@@ -145,16 +139,12 @@ class ROKS(ROHFConverter, SpinKSFockBuilder):
 
 
 def roks(
-    mol: System,
     setup_functionals: FunctionalInitFn,
     k_params: KParams,
 ) -> DFTMethod[NDArrayf64pair, NDArrayf64]:
-    na, nb = mol.n_alpha_electrons, mol.n_beta_electrons
-    nocc = (nb, na - nb)
     return ROKS(
         setup_functionals=setup_functionals,
         k_params=k_params,
-        nocc=nocc,
     )
 
 

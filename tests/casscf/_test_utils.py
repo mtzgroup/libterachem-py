@@ -15,7 +15,7 @@ from terachem_util.typing import NDArrayf64
 from attrs import frozen
 
 from contextlib import contextmanager
-from typing import Iterator
+from collections.abc import Iterator
 
 H2 = System.from_str("H 0.0 0.0 0.0\nH 0.0 0.0 0.74").with_(spinmult=1)
 H3 = System.from_str("H 0.0 0.0 0.0\nH 0.0 0.0 0.74\nH 0.0 0.0 1.48").with_(spinmult=2)
@@ -74,7 +74,7 @@ def build_casscf_session(
     basis: str = "sto-3g",
     max_macro_iter: int = 1,
 ) -> Iterator[CASSCFSession]:
-    scf = SCF(mol=mol, basis=basis, method=rhf(mol))
+    scf = SCF(mol=mol, basis=basis, method=rhf())
     casscf = CASSCF(
         active_space=active_space, method=solver, max_macro_iter=max_macro_iter
     )

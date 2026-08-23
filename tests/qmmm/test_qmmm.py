@@ -59,7 +59,7 @@ def test_pointcharge(
 ):
     charge, mult = charge_mult
     mol = System.from_str(system).with_(charge=charge, spinmult=mult)
-    method = rhf(mol)
+    method = rhf()
     pc = PointCharge.from_str(system_mm)
     scf = SCF(
         mol,

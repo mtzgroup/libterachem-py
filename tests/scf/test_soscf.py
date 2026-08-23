@@ -55,13 +55,13 @@ SOSCF_CASES = dict(
 def test_soscf(
     system,
     charge_mult,
-    method_factory: Callable[[System], SCFMethod],
+    method_factory: Callable[[], SCFMethod],
     scf_opts: dict,
     expected_energy,
 ):
     charge, mult = charge_mult
     mol = System.from_str(system).with_(charge=charge, spinmult=mult)
-    method = method_factory(mol)
+    method = method_factory()
     scf = SCF(
         mol,
         converger=SOSCF(conv_thre=1e-7),
