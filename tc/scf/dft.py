@@ -1,6 +1,6 @@
 from .hf import RHFConverter, UHFConverter, ROHFConverter
 from .util import Tabulator
-from .protocol import SCFMethod, KParams, DFTLike, FunctionalInitFn
+from .protocol import SCFMethod, KParams, DFTLike, DFTSpec, FunctionalInitFn
 from terachem_util.dft import (
     setup_functionals as setup_functionals_builtin,
     setup_functionals_libxc,
@@ -64,11 +64,8 @@ class RKS(RHFConverter, RKSBuilder):
     with_xc: ClassVar[bool] = True
 
 
-def rks(
-    setup_functionals: FunctionalInitFn,
-    k_params: KParams,
-) -> DFTMethod[NDArrayf64, NDArrayf64]:
-    return RKS(setup_functionals=setup_functionals, k_params=k_params)
+def rks(spec: DFTSpec) -> DFTMethod[NDArrayf64, NDArrayf64]:
+    return RKS(spec.setup_functionals, spec.k_params)
 
 
 @define(slots=False)
@@ -120,15 +117,9 @@ class UKS(UHFConverter, SpinKSFockBuilder):
 
 
 def uks(
-    setup_functionals: FunctionalInitFn,
-    k_params: KParams,
-    mix_angle: float | None = None,
+    spec: DFTSpec, mix_angle: float | None = None
 ) -> DFTMethod[NDArrayf64pair, NDArrayf64pair]:
-    return UKS(
-        setup_functionals=setup_functionals,
-        k_params=k_params,
-        mix_angle=mix_angle,
-    )
+    return UKS(spec.setup_functionals, spec.k_params, mix_angle=mix_angle)
 
 
 @define(slots=False)
@@ -138,17 +129,11 @@ class ROKS(ROHFConverter, SpinKSFockBuilder):
     with_xc: ClassVar[bool] = True
 
 
-def roks(
-    setup_functionals: FunctionalInitFn,
-    k_params: KParams,
-) -> DFTMethod[NDArrayf64pair, NDArrayf64]:
-    return ROKS(
-        setup_functionals=setup_functionals,
-        k_params=k_params,
-    )
+def roks(spec: DFTSpec) -> DFTMethod[NDArrayf64pair, NDArrayf64]:
+    return ROKS(spec.setup_functionals, spec.k_params)
 
 
-def functional(name: str) -> tuple[FunctionalInitFn, KParams]:
+def functional(name: str) -> DFTSpec:
     k = KParams()
     # fmt: off
     match name:
@@ -176,10 +161,10 @@ def functional(name: str) -> tuple[FunctionalInitFn, KParams]:
         case _:
             raise ValueError(f"Unknown functional: {name}")
     # fmt: on
-    return lambda *, polarized: setup_functionals_builtin(*fxnls), k
+    return DFTSpec(lambda *, polarized: setup_functionals_builtin(*fxnls), k)
 
 
-def functional_libxc(name: str) -> tuple[FunctionalInitFn, KParams]:
+def functional_libxc(name: str) -> DFTSpec:
     k = KParams()
     mgga = False
     # fmt: off
@@ -209,4 +194,4 @@ def functional_libxc(name: str) -> tuple[FunctionalInitFn, KParams]:
         case _:
             raise ValueError(f"Unknown libxc functional: {name}")
     # fmt: on
-    return partial(setup_functionals_libxc, *fxnls, contains_mgga=mgga), k
+    return DFTSpec(partial(setup_functionals_libxc, *fxnls, contains_mgga=mgga), k)

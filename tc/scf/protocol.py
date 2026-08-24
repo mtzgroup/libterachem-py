@@ -67,6 +67,12 @@ class KParams:
         return self.fr > 0.0 or self.lr > 0.0
 
 
+@define(frozen=True)
+class DFTSpec:
+    setup_functionals: FunctionalInitFn
+    k_params: KParams
+
+
 class DFTLike(Protocol):
     setup_functionals: FunctionalInitFn
     k_params: KParams
