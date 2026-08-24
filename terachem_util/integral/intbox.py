@@ -4,7 +4,7 @@ from ..system import System
 from ..basis import BasisInfo
 from ..linalg import canonical_orthogonalize
 from ..classical import nn_repulsion, nn_repulsion_grad
-from ..typing import NDArrayf64
+from ..typing import NDArrayf64, NDArrayInt
 
 from attrs import define
 import numpy as np
@@ -52,7 +52,7 @@ class IntegralWrapper:
         scale_full_range: float = 1.0,
         scale_long_range: float = 0.0,
     ) -> float:
-        return nn_repulsion(self.system.geometry, self.system.charges)
+        return nn_repulsion(*_xyz_q(self.system, self.bi))
 
     def nn_repulsion_grad(
         self,
@@ -60,7 +60,7 @@ class IntegralWrapper:
         scale_full_range: float = 1.0,
         scale_long_range: float = 0.0,
     ) -> None:
-        nn_repulsion_grad(self.system.geometry, self.system.charges, grad)
+        nn_repulsion_grad(*_xyz_q(self.system, self.bi), grad)
 
     def build_hcore(
         self,
@@ -72,7 +72,7 @@ class IntegralWrapper:
 
         hcore = np.zeros((self.bi.nao_cart, self.bi.nao_cart))
         intbox.one_e_k_core(hcore)
-        xyzq = np.c_[self.system.geometry, self.system.charges]
+        xyzq = np.c_[*_xyz_q(self.system, self.bi)]
         self.onee_v(xyzq, hcore, scale_full_range, scale_long_range, omega)
         return hcore
 
@@ -102,7 +102,7 @@ class IntegralWrapper:
         from terachem import intbox
 
         intbox.one_e_k_grad(density, grad)
-        xyzq = np.c_[self.system.geometry, self.system.charges]
+        xyzq = np.c_[*_xyz_q(self.system, self.bi)]
         self.onee_v_grad(
             xyzq, density, grad, ptgrad, scale_full_range, scale_long_range, omega
         )
@@ -223,6 +223,10 @@ class IntegralWrapper:
             intbox.k_grad_gen_gen(thresp, thredp, fr, lr, omega, p1, p2, _g)
         # The IntBox KGrad routines already include a factor of -0.5
         grad += _g * -2.0
+
+
+def _xyz_q(mol: System, bi: BasisInfo) -> tuple[NDArrayf64, NDArrayInt]:
+    return mol.geometry, bi.effective_charges(mol)
 
 
 def _tc_j_grad(

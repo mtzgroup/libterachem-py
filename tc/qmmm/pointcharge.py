@@ -9,7 +9,7 @@ import numpy as np
 import scipy
 
 from pathlib import Path
-from typing import Sequence, Self, Any, cast
+from typing import Self, Any, cast
 
 
 @define(slots=False)
@@ -48,8 +48,9 @@ class PointCharge:
         intw: IntWrapper,
         hcore: NDArrayf64,
     ) -> float:
-        geom_qm, charges_qm = intw.system.geometry, intw.system.charges
-        geom_pc, charges_pc = self.geometry, self.charges
+        geom_qm = intw.system.geometry
+        charges_qm = np.asarray(intw.bi.effective_charges(intw.system), dtype=float)
+        geom_pc, charges_pc = self.geometry, np.asarray(self.charges, dtype=float)
 
         # nuclear-pointcharge
         e_nuc_pc = nn_repulsion_inter(geom_qm, geom_pc, charges_qm, charges_pc)
@@ -67,8 +68,9 @@ class PointCharge:
         intw: IntWrapper,
         den: NDArrayf64,
     ) -> tuple[NDArrayf64, NDArrayf64]:
-        geom_qm, charges_qm = intw.system.geometry, intw.system.charges
-        geom_pc, charges_pc = self.geometry, self.charges
+        geom_qm = intw.system.geometry
+        charges_qm = np.asarray(intw.bi.effective_charges(intw.system), dtype=float)
+        geom_pc, charges_pc = self.geometry, np.asarray(self.charges, dtype=float)
 
         # nuclear-pointcharge
         grad_qm, grad_pc = nn_repulsion_inter_grad(
@@ -100,8 +102,8 @@ class PointCharge:
 def nn_repulsion_inter(
     coords_a: NDArrayf64,
     coords_b: NDArrayf64,
-    charges_a: Sequence[float],
-    charges_b: Sequence[float],
+    charges_a: NDArrayf64,
+    charges_b: NDArrayf64,
 ) -> float:
     dist = scipy.spatial.distance.cdist(coords_a, coords_b)
     charge_prod = np.outer(charges_a, charges_b)
@@ -111,8 +113,8 @@ def nn_repulsion_inter(
 def nn_repulsion_inter_grad(
     coords_a: NDArrayf64,
     coords_b: NDArrayf64,
-    charges_a: Sequence[float],
-    charges_b: Sequence[float],
+    charges_a: NDArrayf64,
+    charges_b: NDArrayf64,
 ) -> tuple[NDArrayf64, NDArrayf64]:
     # coeff[i, j] = -q_a[i] * q_b[j] / |r_ij|^3
     dist = scipy.spatial.distance.cdist(coords_a, coords_b)

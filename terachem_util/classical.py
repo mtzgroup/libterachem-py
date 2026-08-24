@@ -1,12 +1,11 @@
 import numpy as np
 import scipy
-
-from typing import Sequence
+from numpy.typing import ArrayLike
 
 from .typing import NDArrayf64
 
 
-def nn_repulsion(coords: NDArrayf64, charges: Sequence[int | float]) -> float:
+def nn_repulsion(coords: NDArrayf64, charges: ArrayLike) -> float:
     charges_arr = np.asarray(charges, dtype=float)
     n_atoms = len(coords)
     if n_atoms < 2:
@@ -17,9 +16,7 @@ def nn_repulsion(coords: NDArrayf64, charges: Sequence[int | float]) -> float:
     return float(np.sum(pair_zz / dist))
 
 
-def nn_repulsion_grad(
-    coords: NDArrayf64, charges: Sequence[int | float], grad: NDArrayf64
-) -> None:
+def nn_repulsion_grad(coords: NDArrayf64, charges: ArrayLike, grad: NDArrayf64) -> None:
     charges_arr = np.asarray(charges, dtype=float)
     n_atoms = len(coords)
     if n_atoms < 2:

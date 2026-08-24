@@ -1,11 +1,11 @@
 from .periodicbox import use_periodicbox
 from .intbox import use_intbox
+from .intbox_ecp import use_intbox_ecp
 from .dftbox import use_dft
 from .protocol import Integrals, IntOptions, IntegralFactory, IntegralContext
 from ..context import ensure_gpubox
 from ..system import System, PeriodicSystem
 from ..basis import BasisInfo
-
 
 from contextlib import contextmanager, ExitStack
 from collections.abc import Iterator
@@ -27,6 +27,8 @@ def use_integral(
             intw = stack.enter_context(use_periodicbox(intw))
         else:
             intw = stack.enter_context(use_intbox(intw))
+            if bi.has_ecp:
+                intw = stack.enter_context(use_intbox_ecp(intw))
         if dft:
             intw = stack.enter_context(use_dft(intw))
         yield intw

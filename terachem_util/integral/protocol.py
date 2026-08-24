@@ -30,6 +30,7 @@ class IntOptions:
     thre_xc: float = thre_all_or(1e-11)  # known as B_THRE in TeraChem
     thre_jk_grad: float = thre_all_or(1e-11)
     thre_spdp: float = 1e-5
+    thre_mmecp: float = 1e-5
     omega: float | None = None
     grid_type: int = 1
 

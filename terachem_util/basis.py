@@ -1,27 +1,37 @@
 from os import environ
 from itertools import islice, chain
-from functools import cache
+from functools import cache, cached_property
 from collections.abc import Callable
-from typing import Self, Protocol
+from typing import Self, Protocol, TYPE_CHECKING
 
-from attrs import define
+from attrs import define, field
 import numpy as np
 
 from .path import get_terachem_path
+from .ecp import AtomECP, parse_ecp
 from .typing import NDArrayf64, NDArrayInt
+
+if TYPE_CHECKING:
+    from .system import System
 
 
 # Angular momentum mapping
 ANGL_INT_TO_LETTER = {0: "s", 1: "p", 2: "d", 3: "f", 4: "g", 5: "h"}
 ANGL_LETTER_TO_INT = {"s": 0, "p": 1, "d": 2, "f": 3, "g": 4, "h": 5}
 # AO basis: up to d by default; up to f when COMPILE_INCLUDE_F=1
-MAX_ANGMOM_AO = 3 if environ.get("COMPILE_INCLUDE_F", False) else 2
+MAX_ANGMOM_AO = 3 if environ.get("COMPILE_INCLUDE_F", "") else 2
 # Aux basis: up to g by default; up to h when COMPILE_INCLUDE_F=1
-MAX_ANGMOM_AUX = 5 if environ.get("COMPILE_INCLUDE_F", False) else 4
+MAX_ANGMOM_AUX = 5 if environ.get("COMPILE_INCLUDE_F", "") else 4
 
 
-def parse_atom(fh, *, max_angmom: int):
-    basis = []
+@define
+class AtomBasis:
+    shells: list[tuple[int, NDArrayf64]]
+    ecp: AtomECP | None = None
+
+
+def parse_shells(fh, *, max_angmom: int) -> list[tuple[int, NDArrayf64]]:
+    shells = []
     while li := next(fh, "").strip():
         orb, n = li.split()
         bx = np.loadtxt(islice(fh, int(n)), dtype=float, unpack=True)  # alpha, coeff
@@ -29,20 +39,25 @@ def parse_atom(fh, *, max_angmom: int):
         angl = ANGL_LETTER_TO_INT[orb.lower()]
         if angl > max_angmom:
             continue
-        basis.append((angl, bx))
-    return basis
+        shells.append((angl, bx))
+    return shells
 
 
-def parse_basis_file(fh, *, max_angmom: int):
-    all_basis = {}
+def parse_basis_file(fh, *, max_angmom: int) -> dict[str, AtomBasis]:
+    atoms: dict[str, AtomBasis] = {}
+    atom = None
     for li in fh:
         if li.startswith("ATOM"):
-            all_basis[li.strip().split()[1]] = parse_atom(fh, max_angmom=max_angmom)
-    return all_basis
+            name = li.strip().split()[1]
+            atom = atoms[name] = AtomBasis(parse_shells(fh, max_angmom=max_angmom))
+        elif li.startswith("ECP") and "NCORE" in li:
+            assert atom is not None
+            atom.ecp = parse_ecp(li, fh)
+    return atoms
 
 
 @cache
-def load_basis(basis_name: str, *, max_angmom: int):
+def load_basis(basis_name: str, *, max_angmom: int) -> dict[str, AtomBasis]:
     with open(get_terachem_path() / "basis" / basis_name, "r") as fh:
         return parse_basis_file(fh, max_angmom=max_angmom)
 
@@ -94,6 +109,32 @@ class BasisInfo:
         ...,
     ]
     """
+    ecp: list[AtomECP | None] = field(factory=list)
+    """Effective core potential per atom, None where the element has no ECP in this basis."""
+
+    @cached_property
+    def core_electrons(self) -> NDArrayInt:
+        """Core electrons replaced by the ECP, per atom; zeros without an ECP."""
+        return np.array(
+            [e.n_core if e is not None else 0 for e in self.ecp], dtype=np.intp
+        )
+
+    @property
+    def has_ecp(self) -> bool:
+        return any(e is not None for e in self.ecp)
+
+    @property
+    def n_core_electrons(self) -> int:
+        return int(self.core_electrons.sum())
+
+    def effective_charges(self, system: "System") -> NDArrayInt:
+        """Nuclear charges seen by the valence electrons: Z minus ECP core."""
+        return np.asarray(system.charges) - self.core_electrons
+
+    def valence_spin(self, system: "System") -> tuple[int, int]:
+        """(n_alpha, n_beta) valence electrons, accounting for any ECP core."""
+        n = system.n_electrons - self.n_core_electrons
+        return (n + system.multiplicity - 1) // 2, (n - system.multiplicity + 1) // 2
 
     def spherical_to_cartesian_order2(
         self, intbox: BasisConverter, p: NDArrayf64
@@ -139,8 +180,7 @@ class BasisInfo:
         # Group shells by angular momentum (only shells with angl <= max_angmom)
         shells_by_angmom = [[] for _ in range(max_angmom + 1)]
         for i, atm in enumerate(atm_names):
-            shells = basis[atm]
-            for angl, (alpha, coeff) in shells:
+            for angl, (alpha, coeff) in basis[atm].shells:
                 coeff = normalize_shell(angl, alpha, coeff)
                 shells_by_angmom[angl].append((i, alpha, coeff))
 
@@ -169,6 +209,8 @@ class BasisInfo:
         to_angmom_sph, to_atom_sph = _slices_to_perm(ranges_sph)
         to_angmom_cart, to_atom_cart = _slices_to_perm(ranges_cart)
 
+        ecp = [basis[atm].ecp for atm in atm_names]
+
         bi = cls(
             nao_cart=nao_cart,
             nao_sph=nao_sph,
@@ -178,6 +220,7 @@ class BasisInfo:
             to_atom_cart=to_atom_cart,
             ranges_atom_cart=ranges_cart,
             shells_by_angmom=shells_by_angmom,
+            ecp=ecp,
         )
         return bi
 

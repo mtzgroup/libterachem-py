@@ -94,9 +94,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         pre = PreSCFData(e_nuc, hcore, s, x)
         self._hooks.hook_scf_preloop(intw, pre)
 
-        self.method.resolve_occupation(
-            self.mol.n_alpha_electrons, self.mol.n_beta_electrons
-        )
+        self.method.resolve_occupation(*intw.bi.valence_spin(self.mol))
         if isinstance(self.guess_fn, GuessIntFn):
             guess = self.guess_fn.guess_int(intw, pre, self.method)
         assert guess is not None

@@ -48,7 +48,7 @@ class PeriodicIntegralWrapper:
         from terachem import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
-        xyzq = np.c_[self.system.geometry, self.system.charges]
+        xyzq = np.c_[self.system.geometry, self.bi.effective_charges(self.system)]
         return periodicbox.get_nuclear_repulsion(fr, lr, len(xyzq), xyzq)
 
     def nn_repulsion_grad(
@@ -60,7 +60,7 @@ class PeriodicIntegralWrapper:
         from terachem import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
-        xyzq = np.c_[self.system.geometry, self.system.charges]
+        xyzq = np.c_[self.system.geometry, self.bi.effective_charges(self.system)]
         periodicbox.get_nuclear_repulsion_gradient(fr, lr, len(xyzq), xyzq, grad)
 
     def build_hcore(
@@ -73,7 +73,7 @@ class PeriodicIntegralWrapper:
 
         hcore = np.zeros((self.bi.nao_cart, self.bi.nao_cart))
         periodicbox.one_e_k_core(hcore)
-        xyzq = np.c_[self.system.geometry, self.system.charges]
+        xyzq = np.c_[self.system.geometry, self.bi.effective_charges(self.system)]
         self.onee_v(xyzq, hcore, scale_full_range, scale_long_range, omega)
         return hcore
 
@@ -103,7 +103,7 @@ class PeriodicIntegralWrapper:
         from terachem import periodicbox
 
         periodicbox.one_e_k_gradient(density, grad)
-        xyzq = np.c_[self.system.geometry, self.system.charges]
+        xyzq = np.c_[self.system.geometry, self.bi.effective_charges(self.system)]
         self.onee_v_grad(
             xyzq, density, grad, ptgrad, scale_full_range, scale_long_range, omega
         )
