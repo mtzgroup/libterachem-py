@@ -7,7 +7,7 @@ from .protocol import (
     SCFContext,
     PreSCFData,
 )
-from .hook import HookRegistry
+from .hook import HookRegistry, Ref
 from .converger import SCFConverger, DIIS
 from .session import SCFSession
 from .incremental import IncrementalJKIntegralWrapper, has_diffuse_functions
@@ -59,7 +59,9 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
 
     @contextmanager
     def session(self) -> Iterator[SCFSession[FockT, EffFockT]]:
-        guess = None
+        guess_ref = Ref[FockT | None](None)
+        self._hooks.hook_scf_guess(self.mol, self.basis, self.method, guess_ref)
+        guess = guess_ref.value
         if isinstance(self.guess_fn, GuessFn):
             guess = self.guess_fn.guess(self.mol, self.basis, self.method)
         with self.integral_factory(
@@ -121,7 +123,9 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         else:
             logger.warning(f"SCF did not converge after {self.max_iter} cycles")
 
-        return pre, r
+        r_ref = Ref(r)
+        self._hooks.hook_scf_postrun(r_ref)
+        return pre, r_ref.value
 
 
 def default_guess[FockT: FockLike](mol: System) -> GuessFn[FockT] | GuessIntFn[FockT]:
