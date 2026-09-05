@@ -26,7 +26,7 @@ class GradientIntegrationCase:
     basis: str
     scf_method: Callable[[], SCFMethod]
     active_space: ActiveSpace
-    ci_solver: DirectCI
+    ci_solver: Callable[[], DirectCI]
     target: StateSpecificTarget
     expected_gradient: list[tuple[float, float, float]]
 
@@ -44,7 +44,7 @@ class GradientIntegrationCase:
                     num_closed_orbitals=18,
                     active_orbitals=(17, 20, 21, 22, 23, 30),
                 ),
-                ci_solver=DirectCI(root_spaces={1: 7}),
+                ci_solver=lambda: DirectCI(root_spaces={1: 7}),
                 target=StateSpecificTarget(1),
                 expected_gradient=[
                     (0.0051226857, -0.0460716679, 0.0000000001),
@@ -74,12 +74,11 @@ def test_casscf_gradient_integration_case(case: GradientIntegrationCase) -> None
     )
     casscf = CASSCF(
         active_space=case.active_space,
-        method=case.ci_solver,
+        method=case.ci_solver(),
         converger=TwoStep(),
     )
 
-    with scf.session() as s:
-        with casscf.session(s) as sc:
-            assert sc.result.converged
-            gradient = sc.gradient(case.target)
-            assert np.allclose(gradient, case.expected_gradient, atol=5.0e-5)
+    with scf.session() as s, casscf.session(s) as sc:
+        assert sc.result.converged
+        gradient = sc.gradient(case.target)
+        assert np.allclose(gradient, case.expected_gradient, atol=5.0e-5)

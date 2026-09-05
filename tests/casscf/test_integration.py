@@ -23,8 +23,8 @@ class IntegrationCase:
     basis: str
     scf_method: Callable[[], SCFMethod]
     active_space: ActiveSpace
-    ci_solver: DirectCI
-    converger: CASSCFConverger
+    ci_solver: Callable[[], DirectCI]
+    converger: Callable[[], CASSCFConverger]
     expected_scf_energy: float
     expected_state_energies: list[float]
     max_macro_iter: int = DEFAULT_MAX_MACRO_ITER
@@ -79,8 +79,8 @@ ETHYLENE_REF_STATE_ENERGIES = [
                     num_closed_orbitals=18,
                     active_orbitals=(17, 20, 21, 22, 23, 30),
                 ),
-                ci_solver=DirectCI(root_spaces={1: 7}),
-                converger=TwoStep(),
+                ci_solver=lambda: DirectCI(root_spaces={1: 7}),
+                converger=lambda: TwoStep(),
                 expected_scf_energy=-230.6210292230,
                 expected_state_energies=[
                     -230.69378251,
@@ -100,8 +100,8 @@ ETHYLENE_REF_STATE_ENERGIES = [
                 basis="6-31gs",
                 scf_method=rohf,
                 active_space=ETHYLENE_ACTIVE_SPACE,
-                ci_solver=ETHYLENE_CI,
-                converger=TwoStep(),
+                ci_solver=lambda: ETHYLENE_CI,
+                converger=lambda: TwoStep(),
                 expected_scf_energy=ETHYLENE_SCF_ENERGY,
                 expected_state_energies=ETHYLENE_REF_STATE_ENERGIES,
             ),
@@ -113,8 +113,8 @@ ETHYLENE_REF_STATE_ENERGIES = [
                 basis="6-31gs",
                 scf_method=rohf,
                 active_space=ETHYLENE_ACTIVE_SPACE,
-                ci_solver=ETHYLENE_CI,
-                converger=AugmentedHessian(conv_thre=1.0e-6),
+                ci_solver=lambda: ETHYLENE_CI,
+                converger=lambda: AugmentedHessian(conv_thre=1.0e-6),
                 max_macro_iter=5,
                 expected_scf_energy=ETHYLENE_SCF_ENERGY,
                 expected_state_energies=ETHYLENE_REF_STATE_ENERGIES,
@@ -132,8 +132,8 @@ def test_casscf_integration_case(case: IntegrationCase) -> None:
     )
     casscf = CASSCF(
         active_space=case.active_space,
-        method=case.ci_solver,
-        converger=case.converger,
+        method=case.ci_solver(),
+        converger=case.converger(),
         max_macro_iter=case.max_macro_iter,
     )
 

@@ -50,7 +50,7 @@ build = "make wheel"
 
 setup = [{ task = "precommit_install" }, { task = "generate" }, { task = "compile_with_bear" }]
 precommit_install = "pre-commit install"
-compile_with_bear = "CXX=$(which icpx) bear -- make -j$(nproc)"
+compile_with_bear = "CXX=$(which g++) bear -- make -j$(nproc)"
 
 [tool.pixi.feature.libtcpy-dev.pypi-dependencies]
 libterachem-py = { path = ".", editable = true }
@@ -58,14 +58,16 @@ pyscf = "*"
 
 [tool.pixi.feature.libtcpy-dev.dependencies]
 abseil-cpp = "*"  # for `bear`
-bear = "*"
+auditwheel = "*"
+bear = "4.1.*"
 cuda-version = "12.9.*"
 cupy = "*"
 hatch = "*"
 pre-commit = "*"
-pybind11 = "*"
+nanobind = "*"
 pytest = "*"
 python-clang = "*"
+ruff = "*"
 
 [tool.pixi.feature.py314.dependencies]
 python = "3.14.*"
@@ -80,5 +82,8 @@ py314 = ["py314", "libtcpy-dev"]
 py313 = ["py313", "libtcpy-dev"]
 py312 = ["py312", "libtcpy-dev"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [tool.ruff.lint]
-ignore = ["I001"]
+ignore = ["I001", "RUF022", "C408"]

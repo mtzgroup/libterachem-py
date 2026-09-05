@@ -1,43 +1,39 @@
 #include <thcfitbox/thcfitbox.h>
-#include <pybind11/pybind11.h>
-#include <pybind11/numpy.h>
-#include <pybind11/native_enum.h>
+#include <nanobind/nanobind.h>
 
 #include "../util.hpp"
 #include "thcfitbox.hpp"
 
-namespace py = pybind11;
-using namespace py::literals;
+namespace nb = nanobind;
+using namespace nb::literals;
 
-void bind_thcfitbox_types(py::module& pm) {
-    py::module m = pm.def_submodule("thcfitbox");
+void bind_thcfitbox_types(nb::module_& pm) {
+    nb::module_ m = pm.def_submodule("thcfitbox");
 
-    py::native_enum<THCFitBoxMethod>(m, "THCFitBoxMethod", "enum.IntEnum")
+    nb::enum_<THCFitBoxMethod>(m, "THCFitBoxMethod", nb::is_arithmetic())
         .value("PLAIN_LSAO_2C", PLAIN_LSAO_2C)
         .value("PLAIN_LSAO_3C", PLAIN_LSAO_3C)
-        .value("PLAIN_LSAO_4C", PLAIN_LSAO_4C)
-        .finalize();
+        .value("PLAIN_LSAO_4C", PLAIN_LSAO_4C);
 
-    py::native_enum<THCFitBoxGridPruneMode>(m, "THCFitBoxGridPruneMode", "enum.IntEnum")
+    nb::enum_<THCFitBoxGridPruneMode>(m, "THCFitBoxGridPruneMode", nb::is_arithmetic())
         .value("NONE", NONE)
         .value("DIAG", DIAG)
         .value("CHOLESKY", CHOLESKY)
         .value("DIAG_THEN_CHOLESKY", DIAG_THEN_CHOLESKY)
-        .value("CHOLESKY_THEN_DIAG", CHOLESKY_THEN_DIAG)
-        .finalize();
+        .value("CHOLESKY_THEN_DIAG", CHOLESKY_THEN_DIAG);
 
-    py::class_<THCFitBox::THCFitBoxParams>(m, "THCFitBoxParams")
-        .def(py::init<>())
+    nb::class_<THCFitBox::THCFitBoxParams>(m, "THCFitBoxParams")
+        .def(nb::init<>())
         .def("set_defaults", &THCFitBox::THCFitBoxParams::SetDefaults)
-        .def_readwrite("method", &THCFitBox::THCFitBoxParams::method)
-        .def_readwrite("UseTiled3C", &THCFitBox::THCFitBoxParams::UseTiled3C)
-        .def_readwrite("UsePseudoInv", &THCFitBox::THCFitBoxParams::UsePseudoInv)
-        .def_readwrite("PQ_inv_thre", &THCFitBox::THCFitBoxParams::PQ_inv_thre)
-        .def_readwrite("AC_inv_thre", &THCFitBox::THCFitBoxParams::AC_inv_thre)
-        .def_readwrite("GridPruneMode", &THCFitBox::THCFitBoxParams::GridPruneMode)
-        .def_readwrite("GridPruneEps", &THCFitBox::THCFitBoxParams::GridPruneEps)
-        .def_readwrite("GridPruneDiagEps", &THCFitBox::THCFitBoxParams::GridPruneDiagEps)
-        .def_readwrite("GridPruneCholeskyEps", &THCFitBox::THCFitBoxParams::GridPruneCholeskyEps)
-        .def_readwrite("GridPruneIncludeAux", &THCFitBox::THCFitBoxParams::GridPruneIncludeAux)
-        .def_readwrite("FollowTHCBoxPointOrder", &THCFitBox::THCFitBoxParams::FollowTHCBoxPointOrder);
+        .def_rw("method", &THCFitBox::THCFitBoxParams::method)
+        .def_rw("UseTiled3C", &THCFitBox::THCFitBoxParams::UseTiled3C)
+        .def_rw("UsePseudoInv", &THCFitBox::THCFitBoxParams::UsePseudoInv)
+        .def_rw("PQ_inv_thre", &THCFitBox::THCFitBoxParams::PQ_inv_thre)
+        .def_rw("AC_inv_thre", &THCFitBox::THCFitBoxParams::AC_inv_thre)
+        .def_rw("GridPruneMode", &THCFitBox::THCFitBoxParams::GridPruneMode)
+        .def_rw("GridPruneEps", &THCFitBox::THCFitBoxParams::GridPruneEps)
+        .def_rw("GridPruneDiagEps", &THCFitBox::THCFitBoxParams::GridPruneDiagEps)
+        .def_rw("GridPruneCholeskyEps", &THCFitBox::THCFitBoxParams::GridPruneCholeskyEps)
+        .def_rw("GridPruneIncludeAux", &THCFitBox::THCFitBoxParams::GridPruneIncludeAux)
+        .def_rw("FollowTHCBoxPointOrder", &THCFitBox::THCFitBoxParams::FollowTHCBoxPointOrder);
 }

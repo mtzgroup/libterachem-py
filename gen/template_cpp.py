@@ -1,27 +1,25 @@
-from typing import Generator
-
 from .parser.function import Function, Arg
 from .parser.klass import Class
 from .util import make_fn_name, is_output_ref
 
 from string import Template
+from collections.abc import Generator
 
 # fmt: off
 TEMP_CPP = Template("""
 // Generated code. DO NOT EDIT.
 
-#include <pybind11/pybind11.h>
-#include <pybind11/numpy.h>
+#include <nanobind/nanobind.h>
 #include <$BOX/$HEADER>
 
 #include "$BOX.hpp"
 #include "util.hpp"
 
-namespace py = pybind11;
-using namespace py::literals;
+namespace nb = nanobind;
+using namespace nb::literals;
 
-void bind_$BOX(py::module& pm) {
-    py::module m = pm.def_submodule("$BOX");
+void bind_$BOX(nb::module_& pm) {
+    nb::module_ m = pm.def_submodule("$BOX");
 
     $FUNCTIONS
     $CLASSES
@@ -45,7 +43,7 @@ TEMP_FUNCTION_REFARGS = Template("""
 """.strip())
 
 TEMP_CLASS = Template("""
-    py::class_<$NAME> $LOWERCASE_NAME(m, "$NAME");
+    nb::class_<$NAME> $LOWERCASE_NAME(m, "$NAME");
 
     $METHODS
 """)
@@ -55,9 +53,9 @@ TEMP_HPP = Template("""
 
 // Generated code. DO NOT EDIT.
 
-#include <pybind11/pybind11.h>
+#include <nanobind/nanobind.h>
 
-void bind_$BOX(pybind11::module& pm);
+void bind_$BOX(nanobind::module_& pm);
 """[1:])
 # fmt: on
 

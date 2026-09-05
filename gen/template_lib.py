@@ -4,20 +4,20 @@ from string import Template
 TEMP_LIB = Template("""
 // Generated code. DO NOT EDIT.
 
-#include <pybind11/pybind11.h>
+#include <nanobind/nanobind.h>
 
 $INCLUDE_BOXES
 
 $INCLUDE_TYPES
 
-namespace py = pybind11;
+namespace nb = nanobind;
 
-PYBIND11_MODULE(terachem, m) {
-    m.doc() = "TeraChem pybind11 interface";
+NB_MODULE(terachem, m) {
+    m.doc() = "TeraChem nanobind interface";
 
     $BIND_BOXES
 
-    py::module m_types = m.def_submodule("types");
+    nb::module_ m_types = m.def_submodule("types");
     $BIND_TYPES
 }
 """[1:])

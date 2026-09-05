@@ -1,6 +1,6 @@
 from .state_average import FixedWeights, StateAverage
 from .util import root_spaces_converter
-from .protocol import CIIntegrals, CIResult, CISolver, RootSpaces, SpinMultiplicity
+from .protocol import CIIntegrals, CIResult, RootSpaces, SpinMultiplicity
 from ..density import symmetrize_active_pair_tensor, symmetrize_opdm
 from ..protocol import MOPartition
 from terachem import cibox
@@ -12,11 +12,11 @@ from terachem_util.typing import NDArrayf64
 from attrs import Factory, define, field
 import numpy as np
 
-from typing import ContextManager
+from contextlib import AbstractContextManager
 
 
 @define
-class DirectCI(CISolver):
+class DirectCI:
     root_spaces: RootSpaces = field(
         factory=lambda: {SpinMultiplicity.SINGLET: 1}, converter=root_spaces_converter
     )
@@ -26,7 +26,7 @@ class DirectCI(CISolver):
 
     def use(
         self, active_space_info: ActiveSpaceInfo, mo: MOPartition
-    ) -> ContextManager[None]:
+    ) -> AbstractContextManager[None]:
         self._mo = mo
         opts = build_cibox_options(self.root_spaces)
         self._req = CiSolveRequest.from_options(opts)

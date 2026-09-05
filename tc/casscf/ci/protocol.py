@@ -5,7 +5,8 @@ from terachem.types.cibox import ActiveSpaceInfo
 from attrs import frozen
 
 from enum import IntEnum
-from typing import Protocol, ContextManager
+from contextlib import AbstractContextManager
+from typing import Protocol
 
 
 @frozen
@@ -45,7 +46,7 @@ class CISolver(Protocol):
         self,
         active_space_info: ActiveSpaceInfo,
         mo: MOPartition,
-    ) -> ContextManager[None]: ...
+    ) -> AbstractContextManager[None]: ...
 
     def solve(
         self,

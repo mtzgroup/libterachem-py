@@ -41,7 +41,7 @@ def find_lib():
 
 
 def find_cuda_major(lib):
-    match = re.search(r"\blibcudart\.so\.(\d+)\b", inspect_elf(lib))
+    match = re.search(r"\blibcudart\.so\.(\d+)\b", ldd(lib))
     assert match is not None, f"No CUDA runtime dependency found in {lib}"
     return match.group(1)
 
@@ -49,6 +49,13 @@ def find_cuda_major(lib):
 def get_glibc_spec(lib):
     glibc_vers = re.findall(r"\bGLIBC_(\d+(?:\.\d+)+)\b", inspect_elf(lib))
     return str(max(version.parse(v) for v in glibc_vers))
+
+
+@cache
+def ldd(lib):
+    return subprocess.run(
+        ["ldd", str(lib)], capture_output=True, text=True, check=False
+    ).stdout
 
 
 @cache

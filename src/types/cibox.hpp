@@ -1,5 +1,5 @@
 #pragma once
 
-#include <pybind11/pybind11.h>
+#include <nanobind/nanobind.h>
 
-void bind_cibox_types(pybind11::module &m);
+void bind_cibox_types(nanobind::module_ &m);

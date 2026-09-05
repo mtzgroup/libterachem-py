@@ -1,5 +1,5 @@
 #pragma once
 
-#include <pybind11/pybind11.h>
+#include <nanobind/nanobind.h>
 
-void bind_thcfitbox_types(pybind11::module& pm);
+void bind_thcfitbox_types(nanobind::module_& pm);

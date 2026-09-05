@@ -1,6 +1,6 @@
 #pragma once
 
-#include <pybind11/pybind11.h>
+#include <nanobind/nanobind.h>
 
-void bind_periodicbox_types(pybind11::module& pm);
+void bind_periodicbox_types(nanobind::module_& pm);
 

@@ -32,11 +32,11 @@ class CASSCFLagrangian:
 class GradientTarget(Protocol):
     def evaluate(
         self,
-        intw: IntWrapper,
+        intw: "IntWrapper",
         hcore: NDArrayf64,
-        mo: MOPartition,
-        result: CASSCFResult,
-    ) -> tuple[RelaxedDensity, CASSCFLagrangian]: ...
+        mo: "MOPartition",
+        result: "CASSCFResult",
+    ) -> tuple["RelaxedDensity", "CASSCFLagrangian"]: ...
 
 
 @frozen
