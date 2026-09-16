@@ -2,164 +2,126 @@ name: build, test, ship
 
 on:
   push:
-    branches:
-      - main
-    tags:
-      - 'v*'
+    branches: [main]
+    tags: ['v*']
   pull_request:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: write
+
+env:
+  WORK: /data/actions-scratch/${{ github.run_id }}
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  setup:
+  checkout:
     runs-on: self-hosted
     steps:
-      - name: Checkout TeraChem
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v7
+        with:
+          path: libterachem-py
+      - uses: actions/checkout@v7
         with:
           repository: mtzgroup/terachem
+          ref: develop
           token: ${{ secrets.LIBTCPYPAT }}
           path: terachem
-          ref: develop
-      - name: Checkout self
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
-          path: terachem/libterachem-py
-      - name: Prepare scratch space
+          repository: mtzgroup/libterachem-py-rt
+          token: ${{ secrets.LIBTCPYPAT }}
+          path: libterachem-py-rt
+      - name: Move to scratch
         run: |
-          mv terachem /data/actions-scratch/${{ github.run_id }}
+          mkdir -p "$WORK"
+          mv libterachem-py terachem libterachem-py-rt "$WORK"/
 
-  setup-pixi:
-    runs-on: self-hosted
-    needs: setup
-    container:
-      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
-      volumes:
-        - /data/actions-scratch/${{ github.run_id }}:/_work
-    steps:
-      - name: Install pixi
-        run: |
-          apt-get update
-          apt-get install -y curl
-          curl -fsSL https://pixi.sh/install.sh | PIXI_HOME=/_work/.pixi bash
-
-  build-terachem:
+  build:
+    needs: checkout
+    env:
+      CUDA_MAJOR_MIN: "12"
+    strategy:
+      fail-fast: false
+      # serial, as -rt's build.sh overwrites a global pyproject.toml.
+      max-parallel: 1
+      matrix:
+        cuda: [12, 13]
     runs-on: [self-hosted, 2gpus]
-    needs: setup
     container:
-      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
+      image: mtzgroup/libtcpy-rt-build:cu${{ matrix.cuda }}
+      options: --user ${{ vars.RUNNER_UID_GID }}
       volumes:
         - /data/actions-scratch/${{ github.run_id }}:/_work
         - /data/actions-cache:/_cache
+      env:
+        CCACHE_DIR: /_cache/ccache-libtcpy
+        PIP_CACHE_DIR: /_cache/pip-libtcpy
+        NINJA_JOBS: 14
     steps:
-      - name: Configure & compile TeraChem
-        run: |
-          cd /_work
-          HOSTNAME=fire-fake ./configure --archs "sm_86"
-          CCACHE_DIR=/_cache/ccache make -j14
+      - name: Build libterachem-py-rt
+        working-directory: /_work/libterachem-py-rt
+        # Regular runs only target the runners' GPUs; release runs target the release set from pyproject.cu*.toml.
+        run: ./build.sh ../terachem ${{ !startsWith(github.ref, 'refs/tags/') && '-Dgpu_archs=86' || '' }}
+      - name: Build libterachem-py
+        # libtcpy is CUDA-agnostic
+        if: matrix.cuda == env.CUDA_MAJOR_MIN
+        working-directory: /_work/libterachem-py
+        run: ./build.sh ../libterachem-py-rt/build/cu$CUDA_MAJOR_MIN
+      - uses: actions/upload-artifact@v7
+        if: matrix.cuda == env.CUDA_MAJOR_MIN
+        with:
+          name: wheel
+          path: /_work/libterachem-py/dist/*.whl
 
-  build-libtcpy:
+  test:
+    needs: build
     strategy:
       fail-fast: false
-      max-parallel: 1  # sequential
       matrix:
-        PIXI_ENV: ['py312', 'py313', 'py314']
-    runs-on: self-hosted
-    needs: [setup-pixi, build-terachem]
+        cuda: [12, 13]
+    runs-on: [self-hosted, 2gpus]
     container:
-      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
+      image: mtzgroup/libtcpy-rt-build:cu${{ matrix.cuda }}
+      options: --gpus all --user ${{ vars.RUNNER_UID_GID }}
       volumes:
         - /data/actions-scratch/${{ github.run_id }}:/_work
+        - /data/actions-cache:/_cache
       env:
-        TeraChem: /_work/build
+        PIP_CACHE_DIR: /_cache/pip-libtcpy
         CUDA_VISIBLE_DEVICES: ${{ env.CUDA_VISIBLE_DEVICES }}
-    defaults:
-      run:
-        shell: pixi run --environment ${{ matrix.PIXI_ENV }} bash -e {0}
-        working-directory: /_work/libterachem-py
     steps:
-      - name: Setup PATH
-        shell: bash
-        run: echo "/_work/.pixi/bin" >> $GITHUB_PATH
-      - name: Env setup & build
+      - name: Test the wheel against the cu${{ matrix.cuda }} runtime
         run: |
-          export LD_LIBRARY_PATH=$TeraChem/lib:$LD_LIBRARY_PATH
-          make clean
-          make generate
-          make -j$(nproc)
-          make wheel
-          ls -l dist
-      - name: Run tests
-        run: |
-          export LD_LIBRARY_PATH=$TeraChem/lib:$LD_LIBRARY_PATH
-          pytest -v --durations=0 tests/
-      - name: Collect wheels for release
-        run: |
-          mkdir -p /_work/wheels_for_release
-          cp /_work/libterachem-py/dist/*.whl /_work/wheels_for_release/
+          t=$RUNNER_TEMP/test
+          mkdir -p "$t"
+          cp -a /_work/libterachem-py/{pyproject.toml,tests,example} "$t"/
+          python -m venv "$t/.venv"
+          "$t/.venv/bin/pip" install \
+            /_work/libterachem-py-rt/dist/*cu${{ matrix.cuda }}*.whl /_work/libterachem-py/dist/*.whl \
+            pytest pyscf
+          cd "$t"
+          .venv/bin/pytest -v --durations=0
 
-  maybe-publish-release:
-    name: Package and Publish Release
-    runs-on: self-hosted
-    needs: build-libtcpy
-    if: success() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    container:
-      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
-      volumes:
-        - /data/actions-scratch/${{ github.run_id }}:/_work
-      env:
-        GH_TOKEN: ${{ github.token }}
-        GH_REPO:  ${{ github.repository }}
+  release:
+    needs: test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
     steps:
-      - name: Install GitHub CLI
-        run: |
-          apt-get update
-          apt-get install -y curl gnupg
-          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | gpg --dearmor -o /usr/share/keyrings/githubcli-archive-keyring.gpg
-          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null
-          apt-get update
-          apt-get install -y gh
-      - name: Get tag name
-        id: get_tag
-        run: echo "tag_name=$(basename ${{ github.ref }})" >> $GITHUB_OUTPUT
-      - name: Create draft release
-        run: |
-          gh release create "${{ steps.get_tag.outputs.tag_name }}" \
-            --draft \
-            --title "${{ steps.get_tag.outputs.tag_name }}" \
-            --notes ""
-      - name: List collected wheels
-        run: ls -l /_work/wheels_for_release/
-      - name: Upload wheels to GitHub Release
-        run: gh release upload "${{ steps.get_tag.outputs.tag_name }}" /_work/wheels_for_release/*.whl --clobber
-      - name: Publish release
-        run: gh release edit "${{ steps.get_tag.outputs.tag_name }}" --draft=false
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheel
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: '*.whl'
 
-  cleanup-run:
+  cleanup:
+    needs: test
+    if: always()
     runs-on: self-hosted
-    needs: [build-libtcpy, maybe-publish-release]
-    if: ${{ always() }}
-    container:
-      image: mtzgroup/terachem-compilation-environment-experimental:ubuntu22.04-intel2022.1.2-cuda12.9.0-openmm7.4-protobuf3.14.0-sdftd3_1.2.1-micromamba2.3.0
-      volumes:
-        - /data/actions-scratch/${{ github.run_id }}:/_work
     steps:
-      - name: Delete all files in scratch
-        if: always()
-        run: find /_work/ -mindepth 1 -delete
-
-  remove-rundir:
-    runs-on: self-hosted
-    needs: cleanup-run
-    if: ${{ always() }}
-    steps:
-      - name: Delete folder where GitHub Actions run was executed
-        if: always()
-        run: rmdir /data/actions-scratch/${{ github.run_id }}
+      - name: Remove scratch
+        run: rm -rf "$WORK"

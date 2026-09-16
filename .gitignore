@@ -3,8 +3,12 @@
 !/src/types/
 
 /terachem/*
+!/terachem/__init__.py
 !/terachem/__init__.pyi
 !/terachem/types/
+
+/subprojects/*
+!/subprojects/*.wrap
 
 __pycache__/
 .*cache/
@@ -13,6 +17,7 @@ __pycache__/
 /dist/
 *.so
 
+/.env
 /compile_commands.json
 
 .pixi/*

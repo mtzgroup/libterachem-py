@@ -6,10 +6,10 @@ Check out [examples](example/) to see what it enables!
 
 ### Installation
 
-Go to [the release page](https://github.com/mtzgroup/libterachem-py/releases) to download the wheel corresponding to your Python version.
+Go to [the release page](https://github.com/mtzgroup/libterachem-py/releases) to download the wheel.
 In a Python virtual environment,
 ```bash
-pip install libterachem_py-{VERSION_STRING}.whl
+pip install libterachem_py-*.whl
 ```
 
 Make sure that
@@ -31,31 +31,30 @@ cp .env.example .env
 We use `pixi` ([installation](https://pixi.prefix.dev/latest/installation/)) to manage the development environment.
 
 ```bash
+pixi install
 pixi run setup
 ```
 
 #### Compilation
 
-```bash
-# *box/src/*box.h -> .cpp .pyi
-pixi run generate
-# .cpp -> .so
-pixi run compile
-```
+The build system is [meson-python](https://meson-python.readthedocs.io/).
+It reads the TeraChem headers and boxes from `$TeraChem/{include,lib}` (a local TeraChem build, or a `libterachem-py-rt` build dir).
+At configure time it runs the code generator (`gen`), which emits the nanobind sources into `src/` and the Python shims/stubs into `terachem/`.
+Then it compiles `terachem/_core`.
+The editable install rebuilds on import. Editing `meson.build` (e.g. adding a box), a TeraChem box header, or a `gen` template reconfigures automatically.
+`pixi reinstall libterachem-py` is only needed when switching `$TeraChem` to a different tree.
 
-For packaging, run `pixi run build` to produce wheel files in `dist/`.
+For packaging, `pixi run wheel` produces a wheel in `dist/`.
+To build the distributable `manylinux`, `abi3` wheel against a `libterachem-py-rt` build dir, run `./build.sh <rt-build-dir>` inside the `mtzgroup/libtcpy-rt-build` image (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 #### `LibTeraChem.jl`
 
-Currently the code generator also generates the Julia bindings if `LIBTCJL_BASE` (default to `../LibTeraChem.jl`) exists.
+`pixi run meson compile -C <builddir> gen-jl` regenerates the Julia bindings into `$LIBTCJL_BASE` for the boxes without hand-written type bindings.
 
 #### Adding support for a new Box
 
-In `Makefile`, add a line under `generate` target:
-```bash
-python -m gen box {box_name} {function_prefix}
-```
-Also, add appropriate libs to `LIBS`.
+Add an entry to `box_specs` in [`meson.build`](meson.build) (name, function-name prefix, header).
+If it carries hand-written type bindings, also add it to `type_boxes`.
 
 #### Adding support for a new data type
 

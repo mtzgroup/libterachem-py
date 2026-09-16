@@ -1,0 +1,2 @@
+option('terachem', type: 'string', value: '',
+  description: 'TeraChem runtime root: a local TeraChem build ($TeraChem) or a libterachem-py-rt build dir. Defaults to the $TeraChem env var.')

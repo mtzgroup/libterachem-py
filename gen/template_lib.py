@@ -12,7 +12,7 @@ $INCLUDE_TYPES
 
 namespace nb = nanobind;
 
-NB_MODULE(terachem, m) {
+NB_MODULE(_core, m) {
     m.doc() = "TeraChem nanobind interface";
 
     $BIND_BOXES

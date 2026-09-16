@@ -1,3 +1,12 @@
+"""Generate the TeraChem bindings from the box public headers.
+
+    python -m gen HEADER_ROOT SPEC... [--types BOX...]
+                  [--cpp-out DIR] [--py-out DIR] [--jl [DIR]] [--print-deps]
+
+SPEC is `box:Prefix:header.h` (e.g. `intbox:IBox:intbox.h`): Prefix is the function-name
+prefix stripped from the bindings, header.h the public header at HEADER_ROOT/box/header.h.
+"""
+
 from .parser import extract_all_signatures
 from .filter import filter_functions, filter_classes
 from .template_cpp import gen_cpp, gen_hpp
@@ -7,94 +16,62 @@ from .template_jlcxx import gen_cpp as gen_jlcxx, gen_hpp as gen_jlcxx_hpp
 from .template_jllib import gen_lib as gen_jl_lib, gen_cmakelists, gen_jl_module
 
 import argparse
+import sys
 from os import environ
 from pathlib import Path
 
 
-def handle_box_command(args):
-    """Generate bindings for a TeraChemm box."""
-    header = args.header or f"{args.box}.h"
-    fns, kls = extract_all_signatures(
-        Path(environ.get("TeraChem_src", "..")) / f"{args.box}/src/{header}"
-    )
-    fns = filter_functions(fns)
-    kls = filter_classes(kls)
-
-    cpp = gen_cpp(args.box, args.prefix, header, fns, kls)
-    hpp = gen_hpp(args.box)
-    pyi = gen_pyi(args.prefix, fns, kls)
-
-    pyidir = Path("terachem")
-    (pyidir / f"{args.box}.pyi").write_text(pyi)
-    srcdir = Path("src")
-    (srcdir / f"{args.box}.cpp").write_text(cpp)
-    (srcdir / f"{args.box}.hpp").write_text(hpp)
-
-    jl_base = Path(environ.get("LIBTCJL_BASE", "../LibTeraChem.jl"))
-    if not jl_base.exists() or not args.jl:
-        return
-
-    jlcxx = gen_jlcxx(args.box, args.prefix, fns, kls)
-    jlcxx_hpp = gen_jlcxx_hpp(args.box)
-
-    jlcxx_dir = jl_base / "cpp"
-    (jlcxx_dir / f"{args.box}.cpp").write_text(jlcxx)
-    (jlcxx_dir / f"{args.box}.hpp").write_text(jlcxx_hpp)
-
-
-def handle_lib_command(args):
-    """Generate library entrypoints."""
-    boxes = [p.stem for p in Path("src").glob("*box.hpp")]
-    types = [p.stem for p in Path("src/types").glob("*box.hpp")]
-    lib = gen_lib(boxes, types)
-    (Path("src") / "lib.cpp").write_text(lib)
-
-    jl_base = Path(environ.get("LIBTCJL_BASE", "../LibTeraChem.jl"))
-    if not jl_base.exists():
-        return
-
-    boxes = [p.stem for p in (jl_base / "cpp").glob("*box.cpp")]
-    jl_module = gen_jl_module(boxes)
-    jl_lib = gen_jl_lib(boxes)
-    jl_cmakelists = gen_cmakelists(boxes)
-    (jl_base / "src" / "LibTeraChem.jl").write_text(jl_module)
-    (jl_base / "cpp" / "lib.cpp").write_text(jl_lib)
-    (jl_base / "cpp" / "CMakeLists.txt").write_text(jl_cmakelists)
-
-
 def main():
-    parser = argparse.ArgumentParser(
-        description="Generate Python bindings for TeraChem components"
-    )
-    subparsers = parser.add_subparsers(dest="command", help="")
+    # fmt: off
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("header_root", type=Path)
+    p.add_argument("specs", nargs="+", metavar="box:PREFIX:HEADER")
+    p.add_argument("--types", nargs="*", default=[], metavar="BOX", help="Boxes with hand-written type bindings (src/types/<box>.cpp)")
+    p.add_argument("--cpp-out", type=Path, help="nanobind sources: <box>.cpp/.hpp, lib.cpp")
+    p.add_argument("--py-out", type=Path, help="Python package: <box>.py shims, <box>.pyi stubs")
+    p.add_argument("--jl", type=Path, nargs="?", const=environ.get("LIBTCJL_BASE"), metavar="DIR", help="LibTeraChem.jl checkout (DIR or $LIBTCJL_BASE)")
+    p.add_argument("--print-deps", action="store_true", help="Print the parsed headers and gen's own sources, one per line")
+    # fmt: on
+    a = p.parse_args()
+    a.jl = Path(a.jl) if a.jl else None
 
-    box_parser = subparsers.add_parser(
-        "box", help="Generate bindings for a TeraChem box"
-    )
-    box_parser.add_argument("box", help="Name of the TeraChem box")
-    box_parser.add_argument("prefix", help="Function name common prefix to be stripped")
-    box_parser.add_argument(
-        "--header",
-        help="Name of the header file to parse, default to <box>.h",
-        default=None,
-    )
-    box_parser.add_argument(
-        "--jl",
-        action=argparse.BooleanOptionalAction,
-        help="Generate Julia binding, default to True",
-        default=True,
-    )
-    box_parser.set_defaults(func=handle_box_command)
+    specs = [s.split(":") for s in a.specs]
+    boxes = [box for box, _, _ in specs]
+    # The Julia side has no hand-written type bindings, so it skips the boxes that need them.
+    jl_boxes = [box for box in boxes if box not in a.types]
+    headers = [a.header_root / box / header for box, _, header in specs]
 
-    lib_parser = subparsers.add_parser("lib", help="Generate library entrypoints")
-    lib_parser.set_defaults(func=handle_lib_command)
+    for (box, prefix, header), path in zip(specs, headers):
+        fns, kls = extract_all_signatures(path)
+        fns, kls = filter_functions(fns), filter_classes(kls)
+        if a.cpp_out:
+            write(a.cpp_out / f"{box}.cpp", gen_cpp(box, prefix, header, fns, kls))
+            write(a.cpp_out / f"{box}.hpp", gen_hpp(box))
+        if a.py_out:
+            write(a.py_out / f"{box}.pyi", gen_pyi(prefix, fns, kls))
+            py = f"# Generated code. DO NOT EDIT.\nfrom terachem._core.{box} import *\n"
+            write(a.py_out / f"{box}.py", py)
+        if a.jl and box in jl_boxes:
+            write(a.jl / "cpp" / f"{box}.cpp", gen_jlcxx(box, prefix, fns, kls))
+            write(a.jl / "cpp" / f"{box}.hpp", gen_jlcxx_hpp(box))
 
-    args = parser.parse_args()
+    if a.cpp_out:
+        write(a.cpp_out / "lib.cpp", gen_lib(boxes, a.types))
+    if a.jl:
+        write(a.jl / "src" / "LibTeraChem.jl", gen_jl_module(jl_boxes))
+        write(a.jl / "cpp" / "lib.cpp", gen_jl_lib(jl_boxes))
+        write(a.jl / "cpp" / "CMakeLists.txt", gen_cmakelists(jl_boxes))
+    if a.print_deps:
+        own = [
+            m.__file__
+            for n, m in sys.modules.items()
+            if n.partition(".")[0] == "gen" and m.__file__
+        ]
+        print(*headers, *own, __file__, sep="\n")
 
-    if hasattr(args, "func"):
-        args.func(args)
-    else:
-        parser.print_help()
+
+def write(dest: Path, text: str):
+    dest.write_text(text)
 
 
 if __name__ == "__main__":

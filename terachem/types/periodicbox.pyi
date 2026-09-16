@@ -39,14 +39,9 @@ class LatticeInfo:
     K_min_norm: float
     dimension: int
 
-    def calculate_lattice_vector(self) -> None:
-        pass
-
-    def set_trash_default(self) -> None:
-        pass
-
-    def print(self) -> None:
-        pass
+    def calculate_lattice_vector(self) -> None: ...
+    def set_trash_default(self) -> None: ...
+    def print(self) -> None: ...
 
 @dataclass
 class PerioidicThreshold:
