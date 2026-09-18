@@ -9,18 +9,22 @@ from ..typing import NDArrayf64, NDArrayInt
 from attrs import define
 import numpy as np
 
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from collections.abc import Iterator, Callable
 
 
 @contextmanager
 def use_intbox(intw: Integrals) -> Iterator[Integrals]:
     from terachem import intbox
-    from ..basis import initialize_integral_shells
+    from ..basis import initialize_integral_shells, initialize_auxbasis_shells
 
     system, bi, opts = intw.system, intw.bi, intw.opts
-    with use(intbox):
+    with use(intbox), ExitStack() as stack:
         initialize_integral_shells(intbox, bi.shells_by_angmom)
+        if intw.aux_bi is not None:
+            intbox.startup_auxiliary()
+            stack.callback(intbox.clear_auxiliary, True)
+            initialize_auxbasis_shells(intbox, intw.aux_bi.shells_by_angmom)
         intbox.update_coors(opts.pq_thre, system.geometry)
         _load_intbox_methods(intw, IntegralWrapper(opts, system, bi))
         yield intw
@@ -87,7 +91,7 @@ class IntegralWrapper:
         from terachem import intbox
 
         fr, lr = scale_full_range, scale_long_range
-        omega = self.opts.omega if self.opts.omega is not None and not omega else omega
+        omega = _resolve_omega(self.opts, omega)
         intbox.one_e_v_core(fr, lr, omega, self.opts.thre_oe, len(xyzq), xyzq, hcore)
 
     def hcore_grad(
@@ -120,7 +124,7 @@ class IntegralWrapper:
         from terachem import intbox
 
         fr, lr = scale_full_range, scale_long_range
-        omega = self.opts.omega if self.opts.omega is not None and not omega else omega
+        omega = _resolve_omega(self.opts, omega)
         intbox.one_e_v_grad(
             fr, lr, omega, self.opts.thre_oe, len(xyzq), xyzq, density, grad, ptgrad
         )
@@ -153,7 +157,7 @@ class IntegralWrapper:
         from terachem import intbox
 
         fr, lr = scale_full_range, scale_long_range
-        omega = self.opts.omega if self.opts.omega is not None and not omega else omega
+        omega = _resolve_omega(self.opts, omega)
         intbox.j_fock_gen(
             self.opts.thre_j, self.opts.thre_spdp, fr, lr, omega, density, fock
         )
@@ -171,7 +175,7 @@ class IntegralWrapper:
 
         fr, lr = scale_full_range, scale_long_range
         thresp, thredp = self.opts.thre_jk_grad, 0.01 * self.opts.thre_spdp
-        omega = self.opts.omega if self.opts.omega is not None and not omega else omega
+        omega = _resolve_omega(self.opts, omega)
         _tc_j_grad(
             fr,
             lr,
@@ -194,7 +198,7 @@ class IntegralWrapper:
         from terachem import intbox
 
         fr, lr = scale_full_range, scale_long_range
-        omega = self.opts.omega if self.opts.omega is not None and not omega else omega
+        omega = _resolve_omega(self.opts, omega)
         (intbox.k_fock_sym if symmetric_density else intbox.k_fock_gen)(
             self.opts.thre_k, self.opts.thre_spdp, fr, lr, omega, density, fock
         )
@@ -214,7 +218,7 @@ class IntegralWrapper:
         p1, p2 = density_left, density_right
         fr, lr = scale_full_range, scale_long_range
         thresp, thredp = self.opts.thre_jk_grad, 0.1 * self.opts.thre_spdp
-        omega = self.opts.omega if self.opts.omega is not None and not omega else omega
+        omega = _resolve_omega(self.opts, omega)
         _g = np.zeros_like(grad)
         if p1 is p2:
             _k_grad = intbox.k_grad_sym if symmetric else intbox.k_grad_gen
@@ -243,3 +247,7 @@ def _tc_j_grad(
         _g = np.zeros_like(grad)
         fn(1.0, lr / abs(fr), _g)
         grad += _g * fr
+
+
+def _resolve_omega(opts: IntOptions, omega: float) -> float:
+    return opts.omega if opts.omega is not None and not omega else omega

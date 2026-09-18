@@ -10,6 +10,7 @@ import numpy as np
 
 from contextlib import contextmanager
 from collections.abc import Iterator
+from typing import Self
 
 
 @contextmanager
@@ -24,9 +25,7 @@ def use_intbox_ecp(intw: Integrals) -> Iterator[Integrals]:
     present = [(i, e) for i, e in enumerate(intw.bi.ecp) if e is not None]
     initialize_ecp(intbox, present)
 
-    w = ECPIntegralWrapper(
-        intw.opts, intw.system, intw.bi, intw.build_hcore, intw.hcore_grad
-    )
+    w = ECPIntegralWrapper.from_integrals(intw)
     intw.build_hcore = w.build_hcore
     intw.hcore_grad = w.hcore_grad
     try:
@@ -42,6 +41,10 @@ class ECPIntegralWrapper:
     bi: BasisInfo
     _build_hcore: BuildHCore
     _hcore_grad: HCoreGrad
+
+    @classmethod
+    def from_integrals(cls, intw: Integrals) -> Self:
+        return cls(intw.opts, intw.system, intw.bi, intw.build_hcore, intw.hcore_grad)
 
     def build_hcore(
         self,

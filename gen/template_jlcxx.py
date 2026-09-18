@@ -1,10 +1,9 @@
-from typing import Generator
-
 from .parser.function import Function, Arg
 from .parser.klass import Class
 from .util import make_fn_name
 
 from string import Template
+from collections.abc import Generator
 
 # fmt: off
 TEMP_CPP = Template("""
@@ -63,6 +62,8 @@ def _args_transform(args: list[Arg]) -> Generator[tuple[str, str], None, None]:
                     f"jlcxx::ArrayRef<const char*> {arg.name}",
                     f"list_str({arg.name})",
                 )
+            case "DFIntegralMode":
+                yield f"int {arg.name}", f"static_cast<DFIntegralMode>({arg.name})"
             case "PeriodicParameter":
                 yield f"PeriodicBox::PeriodicParameter {arg.name}", arg.name
             case _:
@@ -78,7 +79,12 @@ def _make_fn(
     )
     snake_name = make_fn_name(fn, prefix) + ("!" if mutating else "")
     # FIXME: remove hardcoded check
-    if not any("char*" in a.arg_type or a.arg_type.endswith("&") for a in fn.args):
+    if not any(
+        "char*" in a.arg_type
+        or a.arg_type.endswith("&")
+        or a.arg_type.removeprefix("const ") == "DFIntegralMode"
+        for a in fn.args
+    ):
         return TEMP_FUNCTION_NOARGS.substitute(
             DEF=decl,
             SNAKE_NAME=snake_name,

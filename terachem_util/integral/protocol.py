@@ -5,7 +5,10 @@ from terachem_util.typing import NDArrayf64
 from attrs import define, field, Factory, evolve
 
 from contextlib import AbstractContextManager
-from typing import Protocol, Self
+from typing import Literal, Protocol, Self
+
+
+type JKTerms = Literal["j", "k", "jk"]
 
 
 def thre_all_or(default: float, *, scale: float = 1.0):
@@ -193,6 +196,8 @@ class IntWrapper(Protocol):
     def system(self) -> System: ...
     @property
     def bi(self) -> BasisInfo: ...
+    @property
+    def aux_bi(self) -> BasisInfo | None: ...
 
     nn_repulsion: NNRepulsion
     nn_repulsion_grad: NNRepulsionGrad
@@ -217,6 +222,7 @@ class Integrals:
     opts: IntOptions
     system: System
     bi: BasisInfo
+    aux_bi: BasisInfo | None = None
     nn_repulsion: NNRepulsion = field(init=False)
     nn_repulsion_grad: NNRepulsionGrad = field(init=False)
     build_hcore: BuildHCore = field(init=False)

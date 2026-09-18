@@ -6,7 +6,8 @@ from attrs import define
 from contextlib import contextmanager
 from os import getenv
 from logging import getLogger
-from typing import Callable, Protocol
+from collections.abc import Callable
+from typing import Protocol
 
 
 logger = getLogger(__name__)

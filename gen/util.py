@@ -12,6 +12,7 @@ TYPE_CPP2PY = {
     "double*": "NDArray[np.float64]",
     "double**": "NDArray[np.float64]",
     "int": "int",
+    "DFIntegralMode": "int",
     "size_t": "int",
     "int*": "NDArray[np.int32]",
     "bool": "bool",

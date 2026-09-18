@@ -37,7 +37,8 @@ def _type_conv(t: str) -> str:
 def _make_arg(a: Arg) -> str:
     r = f"{a.name}: {_type_conv(a.arg_type)}"
     if a.default is not None:
-        r += f" = {a.default}"
+        default = {"true": "True", "false": "False"}.get(a.default, a.default)
+        r += f" = {default}"
     return r
 
 

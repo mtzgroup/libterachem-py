@@ -4,12 +4,6 @@ THC X/Z tests: property checks (shape, symmetry, Frobenius norm, trace), npoints
 Grid scenarios: grid_from_dft (thc_dft_grid), grid_from_thc_rdvr_file, grid_from_dft_pruned.
 Z is tested for both 2c/3c THC methods via THCFitBoxMethod enum values. No full-matrix refs;
 we compare Fro norm + trace(Z).
-To add refs: run examples (or python tests/update_thc_refs.py) and paste into THC_X_CASES / THC_Z_CASES.
-
-If the run exits with EOF/crash on grid_from_dft_pruned (after grid_from_dft), C/GPU state may not
-reset between tests. Workaround: run DFT scenarios separately, e.g.
-  px pytest test_thc.py -v -k "grid_from_dft"
-  px pytest test_thc.py -v -k "grid_from_dft_pruned"
 """
 
 from contextlib import contextmanager
@@ -17,7 +11,7 @@ from contextlib import contextmanager
 import numpy as np
 import pytest
 
-from terachem import gridbox, intbox, thcfitbox
+from terachem import gridbox, thcfitbox
 from terachem.types.thcfitbox import (
     THCFitBoxGridPruneMode,
     THCFitBoxMethod,
@@ -25,12 +19,9 @@ from terachem.types.thcfitbox import (
 )
 from terachem_util.context import use
 from terachem_util.grid import build_dft_grid, build_thc_grid
+from terachem_util.integral import use_integral, IntOptions
 from terachem_util.system import System
-from terachem_util.basis import (
-    populate_basis_shells,
-    populate_auxbasis_shells,
-    BasisInfo,
-)
+from terachem_util.basis import BasisInfo
 
 PQ_THRE = 1.0e-13
 W_THRE = 1e-11  # Becke weight threshold for grid generation
@@ -113,13 +104,13 @@ THC_Z_CASES = dict(
 
 @contextmanager
 def _thc_basis_context():
-    """Enter use(intbox, thcfitbox, gridbox), set up molecule, aux basis, basis shells, coords. Yields (mol, bi)."""
     mol = System.from_str(MOLECULE)
-    with use(intbox, thcfitbox, gridbox):
-        populate_auxbasis_shells(intbox, "cc-pvdz-ri", mol.atm_names)
-        bi = populate_basis_shells(intbox, "cc-pvdz", mol.atm_names)
-        intbox.update_coors(PQ_THRE, mol.geometry)
-        yield mol, bi
+    opts = IntOptions(pq_thre=PQ_THRE)
+    with (
+        use_integral(mol, "cc-pvdz", aux_basis="cc-pvdz-ri", opts=opts) as intw,
+        use(thcfitbox, gridbox),
+    ):
+        yield mol, intw.bi
 
 
 def _build_thc_grid_from_dft(mol, bi):

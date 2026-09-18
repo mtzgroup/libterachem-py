@@ -4,16 +4,15 @@ from pathlib import Path
 
 import numpy as np
 
-from terachem import gridbox, intbox, thcfitbox
+from terachem import gridbox, thcfitbox
 from terachem.types.thcfitbox import THCFitBoxMethod, THCFitBoxParams
-from terachem_util.context import gpubox, use
-from terachem_util.basis import populate_auxbasis_shells, populate_basis_shells
+from terachem_util.context import use
+from terachem_util.integral import use_integral, IntOptions
 from terachem_util.data import atomic_radius
 from terachem_util.system import System
 from terachem_util.units import Bohr
 
-PQ_THRE = 1.0e-13
-GPU_IDS = [0]
+opts = IntOptions(pq_thre=1e-13)
 GRID_FILE = Path("custom_grid.txt")
 
 MOLECULE = """
@@ -45,11 +44,10 @@ def main() -> None:
     atom_xyz = np.asarray(mol.geometry, dtype=np.float64)
     atom_radius = np.asarray(atomic_radius[mol.atm_names], dtype=np.float64) / Bohr
 
-    with use(gpubox(GPU_IDS), intbox, thcfitbox, gridbox):
-        populate_auxbasis_shells(intbox, "cc-pvdz-ri", mol.atm_names)
-        bi = populate_basis_shells(intbox, "cc-pvdz", mol.atm_names)
-        intbox.update_coors(PQ_THRE, mol.geometry)
-
+    with (
+        use_integral(mol, "cc-pvdz", aux_basis="cc-pvdz-ri", opts=opts) as intw,
+        use(thcfitbox, gridbox),
+    ):
         npoints, centers, xyz, w, weights = _read_custom_grid(GRID_FILE)
 
         params = THCFitBoxParams()
@@ -59,10 +57,9 @@ def main() -> None:
         npt = thcfitbox.init_and_prune(
             npoints, xyz, weights, centers, w, natoms, atom_xyz, atom_radius, params
         )
-        nao = bi.nao_cart
 
         print("Building X / Z(3c)...")
-        x = np.zeros((npt, nao), dtype=np.float64)
+        x = np.zeros((npt, intw.bi.nao_cart), dtype=np.float64)
         thcfitbox.build_x(x)
 
         params.method = THCFitBoxMethod.PLAIN_LSAO_3C
