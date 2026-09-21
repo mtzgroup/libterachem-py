@@ -81,6 +81,9 @@ class BasisConverter(Protocol):
     cartesian_to_spherical: Callable[[NDArrayf64, NDArrayf64], None]
 
 
+type Shells = list[list[tuple[int, NDArrayf64, NDArrayf64]]]
+
+
 @define
 class BasisInfo:
     nao_cart: int
@@ -99,7 +102,7 @@ class BasisInfo:
         ...,
     ]
     """
-    shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]]
+    shells_by_angmom: Shells
     """Shells from all atoms, grouped by angular momentum.
 
     e.g.

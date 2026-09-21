@@ -6,9 +6,8 @@ from .typing import NDArrayf64
 
 import importlib.util
 
-N_EIGH_GPU = np.inf
-if importlib.util.find_spec("cupy") is not None:
-    N_EIGH_GPU = 128
+HAS_CUPY = importlib.util.find_spec("cupy") is not None
+N_EIGH_GPU = 128 if HAS_CUPY else np.inf
 
 
 def canonical_orthogonalize[T: np.floating](s: NDArray[T]) -> NDArray[T]:
@@ -58,3 +57,22 @@ def eigh_gpu[T: np.floating](a: NDArray[T]) -> tuple[NDArray[T], NDArray[T]]:
     a_dev = cp.asarray(a)
     evals_dev, cp_dev = cp.linalg.eigh(a_dev)
     return cp.asnumpy(evals_dev), cp.asnumpy(cp_dev)
+
+
+def asarray[T: np.floating](
+    a: NDArray[T], *, device_like: NDArray[T] | None = None
+) -> NDArray[T]:
+    if not HAS_CUPY:
+        return np.asarray(a)
+    import cupy as cp
+
+    xp = cp.get_array_module(device_like) if device_like is not None else cp
+    return xp.asarray(a)
+
+
+def asnumpy[T: np.floating](a: NDArray[T]) -> NDArray[T]:
+    if not HAS_CUPY:
+        return a
+    import cupy as cp
+
+    return cp.asnumpy(a)

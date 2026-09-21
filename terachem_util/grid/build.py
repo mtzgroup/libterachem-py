@@ -1,5 +1,6 @@
 """Molecular grid types and builders (DFT and THC)."""
 
+from ..basis import Shells
 from ..data import atomic_radius, atomic_row
 from ..system import System
 from ..units import Bohr
@@ -29,7 +30,7 @@ class MolecularGrid:
 
 def _compute_min_exps(
     natoms: int,
-    shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]],
+    shells_by_angmom: Shells,
 ) -> NDArrayf64:
     min_exps = np.full(natoms, np.inf, dtype=np.float64)
     for atom_idx, alpha, _ in chain.from_iterable(shells_by_angmom):
@@ -52,7 +53,7 @@ def _collect_grid_points(
 
 def build_dft_grid(
     mol: System,
-    shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]],
+    shells_by_angmom: Shells,
     grid_type: int = 1,
     w_thre: float = 1e-11,
     pruning: bool = True,

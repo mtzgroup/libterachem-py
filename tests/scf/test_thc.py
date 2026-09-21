@@ -1,0 +1,150 @@
+from tc.scf.scf import SCF
+from tc.scf.hf import rhf, uhf
+from tc.scf.dft import rks, functional
+from tc.scf.converger import DIIS
+from terachem_util.integral import (
+    IntOptions,
+    use_integral,
+    use_df_integral,
+    use_thc_integral,
+)
+from terachem_util.integral.thcfitbox import THCIntegralWrapper
+from terachem_util.thc import fit_thc, thcfit_default_params, dft_grid, rdvr_grid
+from terachem_util.system import System
+from terachem_util.linalg import asarray
+
+import numpy as np
+import pytest
+
+
+WATER = System.from_str("O 0 0 0\nH 0 -1.4 1.1\nH 0 1.4 1.1", unit="Bohr")
+O2 = System.from_str("O 0 0 0\nO 0 0 2.26767", unit="Bohr").with_(spinmult=3)
+OPTS = IntOptions(thre_all=1e-14).double()
+AUX = "cc-pvdz-ri"
+
+
+@pytest.fixture(scope="module")
+def water_density():
+    scf = SCF(WATER, "cc-pvdz", rhf(), intopts=OPTS, converger=DIIS(conv_thre=1e-10))
+    return scf.run().den
+
+
+@pytest.fixture(scope="module")
+def water_fit():
+    with use_integral(WATER, "cc-pvdz", opts=OPTS, aux_basis=AUX) as iw:
+        x, z = fit_thc(
+            iw.system,
+            iw.bi,
+            dft_grid(0),
+            thcfit_default_params(),
+            pq_thre=iw.opts.pq_thre,
+        )
+    return x, z, THCIntegralWrapper(asarray(x), asarray(z))
+
+
+def _einsum_jk(x, z, den):
+    rho = np.einsum("Qr,Qs,rs->Q", x, x, den, optimize=True)
+    j = np.einsum("Pm,P,Pn->mn", x, z @ rho, x, optimize=True)
+    b = np.einsum("Pr,rs,Qs->PQ", x, den, x, optimize=True)
+    k = np.einsum("Pm,PQ,Qn->mn", x, z * b, x, optimize=True)
+    return j, k
+
+
+def _df_jk(mol, den):
+    nao = den.shape[0]
+    j, k = np.zeros((nao, nao)), np.zeros((nao, nao))
+    with use_df_integral(AUX)(mol, "cc-pvdz", opts=OPTS) as iw:
+        iw.j_fock(den, j, 1.0)
+        iw.k_fock(den, k, 1.0)
+    return j, k
+
+
+def test_thc_contraction(water_fit, water_density):
+    """Validate THC J/K against the THC formula in explicit einsum"""
+    x, z, w = water_fit
+    nao = x.shape[1]
+    den = water_density
+
+    jt, kt = np.zeros((nao, nao)), np.zeros((nao, nao))
+    w.j_fock(den, jt, 1.0)
+    w.k_fock(den, kt, 1.0)
+    je, ke = _einsum_jk(x, z, den)
+    np.testing.assert_allclose(jt, je, atol=1e-8, rtol=0)
+    np.testing.assert_allclose(kt, ke, atol=1e-8, rtol=0)
+
+    asym = np.random.default_rng(1).normal(size=(nao, nao))
+    kt = np.zeros((nao, nao))
+    w.k_fock(asym, kt, 1.0, symmetric_density=False)
+    np.testing.assert_allclose(kt, _einsum_jk(x, z, asym)[1], atol=1e-8, rtol=0)
+
+
+def test_thc_jk_vs_df(water_fit, water_density):
+    """Validate THC J/K against the density-fitted J/K it is fitted against"""
+    den = water_density
+    nao = den.shape[0]
+    _, _, w = water_fit
+    jt, kt = np.zeros((nao, nao)), np.zeros((nao, nao))
+    w.j_fock(den, jt, 1.0)
+    w.k_fock(den, kt, 1.0)
+
+    jd, kd = _df_jk(WATER, den)
+    assert np.max(np.abs(jt - jd)) < 1e-5
+    assert np.max(np.abs(kt - kd)) < 1e-5
+
+
+# fmt: off
+SCF_CASES = dict(
+    #             mol,   method,                           grid,                       terms, energy
+    rhf_dft_jk  =(WATER, rhf,                              dft_grid(0),                "jk",  -76.0283113697),
+    rhf_dft_j   =(WATER, rhf,                              dft_grid(0),                "j",   -76.0295552737),
+    rhf_rdvr_jk =(WATER, rhf,                              rdvr_grid("cc-pvdz-rdvr3"), "jk",  -75.9929103800),
+    uhf_dft_jk  =(O2,    uhf,                              dft_grid(0),                "jk", -149.6323797268),
+    rks_b3lyp_jk=(WATER, lambda: rks(functional("b3lyp")), dft_grid(0),                "jk",  -76.4224267208),
+)
+# fmt: on
+
+
+@pytest.mark.parametrize(
+    "mol,method,grid,terms,energy", SCF_CASES.values(), ids=SCF_CASES.keys()
+)
+def test_thc_scf(mol, method, grid, terms, energy):
+    fac = use_thc_integral(AUX, grid, terms=terms)
+    r = SCF(
+        mol,
+        "cc-pvdz",
+        method(),
+        integral_factory=fac,
+        intopts=OPTS,
+        converger=DIIS(conv_thre=1e-9),
+    ).run()
+    assert r.converged
+    np.testing.assert_allclose(r.energy, energy, rtol=1e-6, atol=0)
+
+
+def test_thc_preserves_xc_grid(water_density):
+    """Regression test for GridBox reuse when THC and DFT coexist"""
+    spec = functional("b3lyp")
+    den = 0.5 * water_density
+    nao = den.shape[0]
+
+    def xc_energy(iw):
+        spec.setup_functionals(polarized=False)
+        exc, _ = iw.xc_fock(den, np.zeros((nao, nao)))
+        return exc
+
+    with use_integral(WATER, "cc-pvdz", dft=True, opts=OPTS, aux_basis=AUX) as iw:
+        exc_plain = xc_energy(iw)
+    use_thc = use_thc_integral(AUX, dft_grid(0))
+    with use_thc(WATER, "cc-pvdz", dft=True, opts=OPTS) as iw:
+        exc_thc = xc_energy(iw)
+    assert abs(exc_thc - exc_plain) < 1e-10
+
+
+def test_thc_rejects_range_separation(water_fit):
+    _, _, w = water_fit
+    nao = w.x.shape[1]
+    den, fock = np.eye(nao), np.zeros((nao, nao))
+    with pytest.raises(NotImplementedError):
+        w.k_fock(den, fock, 0.0, 0.2, 0.3)
+    with pytest.raises(NotImplementedError):
+        w.j_fock(den, fock, 0.0, 0.2)
