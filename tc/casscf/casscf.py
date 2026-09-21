@@ -12,6 +12,7 @@ from .protocol import (
     CASSCFResult,
     CASSCFRuntime,
     MOPartition,
+    OrbitalGuessFn,
     PreCASSCFData,
 )
 from tc.scf.session import SCFSession
@@ -22,9 +23,17 @@ from terachem_util.typing import NDArrayf64
 from attrs import define, Factory, field, evolve
 import logging
 from contextlib import contextmanager
-from typing import Any, Iterator, cast
+from collections.abc import Iterator
+from typing import Any, cast
 
 logger = logging.getLogger(__name__)
+
+
+def scf_orbitals(
+    scf_session: SCFSession[Any, NDArrayf64],
+) -> tuple[NDArrayf64, NDArrayf64]:
+    r = scf_session.result
+    return r.mo_coeff, r.mo_energy
 
 
 @define
@@ -32,6 +41,7 @@ class CASSCF:
     active_space: ActiveSpace
     method: CISolver
     converger: CASSCFConverger = Factory(TwoStep)
+    guess_fn: OrbitalGuessFn = scf_orbitals
     max_macro_iter: int = 50
     _hooks: HookRegistry = field(init=False, factory=HookRegistry)
 
@@ -47,12 +57,13 @@ class CASSCF:
     def session(
         self, scf_session: SCFSession[Any, NDArrayf64]
     ) -> Iterator[CASSCFSession]:
-        pre, r = scf_session.prescf_data, scf_session.result
+        pre = scf_session.prescf_data
         mol, intw = scf_session.mol, scf_session.intw
         assert scf_session.method.restricted, (
             "CASSCF supports restricted SCF references only"
         )
-        runtime, mo = self.prepare_initial_orbitals(r.mo_coeff, r.mo_energy, pre.s)
+        mo_coeff, mo_energy = self.guess_fn(scf_session)
+        runtime, mo = self.prepare_initial_orbitals(mo_coeff, mo_energy, pre.s)
         pre_data = PreCASSCFData(
             hcore=pre.hcore,
             e_nuc=pre.e_nuc,

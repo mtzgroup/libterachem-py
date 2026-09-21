@@ -2,11 +2,20 @@ from terachem_util.typing import NDArrayf64
 
 from attrs import define, frozen
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
     from .ci.protocol import CIResult
     from .integrals import CASSCFIntegrals
+    from tc.scf.session import SCFSession
+
+
+class OrbitalGuessFn(Protocol):
+    def __call__(
+        self, scf_session: "SCFSession[Any, NDArrayf64]", /
+    ) -> tuple[NDArrayf64, NDArrayf64]:
+        """Return reference (mo_coeff, mo_energy)."""
+        ...
 
 
 @frozen
