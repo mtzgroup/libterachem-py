@@ -1,6 +1,6 @@
 from .protocol import SCFMethod
 from terachem_util.linalg import diagonalize_fock
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntWrapper, k_fock_maybe_mo
 from terachem_util.typing import NDArrayf64, NDArrayf64pair
 
 import numpy as np
@@ -19,10 +19,12 @@ class RHFBuilder:
         den: NDArrayf64,
         hcore: NDArrayf64,
         return_energy: bool = True,
+        *,
+        orbitals: NDArrayf64 | None = None,
     ) -> tuple[NDArrayf64, float]:
         fock = np.copy(hcore)
         intw.j_fock(den, fock, 1.0)
-        intw.k_fock(den, fock, -0.5)
+        k_fock_maybe_mo(intw, den, orbitals, fock, -0.5)
         energy = 0.0
         if return_energy:
             energy = float(np.einsum("pq,pq->", fock + hcore, den)) / 2
@@ -70,16 +72,19 @@ class SpinFockBuilder:
         den: NDArrayf64pair,
         hcore: NDArrayf64,
         return_energy: bool = True,
+        *,
+        orbitals: NDArrayf64pair | None = None,
     ) -> tuple[NDArrayf64pair, float]:
         # F_alpha = H + J(D_total) - K(D_alpha)
         # F_beta  = H + J(D_total) - K(D_beta)
         da, db = den
+        ga, gb = orbitals or (None, None)
         dtot = da + db
         fa = np.copy(hcore)
         intw.j_fock(dtot, fa, 1.0)
         fb = np.copy(fa)
-        intw.k_fock(da, fa, -1.0)
-        intw.k_fock(db, fb, -1.0)
+        k_fock_maybe_mo(intw, da, ga, fa, -1.0)
+        k_fock_maybe_mo(intw, db, gb, fb, -1.0)
         energy = 0.0
         if return_energy:
             # E = 0.5 * Tr[(H + F_a) * D_a + (H + F_b) * D_b] + E_nuc

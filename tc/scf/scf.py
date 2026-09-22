@@ -101,7 +101,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         if isinstance(self.guess_fn, GuessIntFn):
             guess = self.guess_fn.guess_int(intw, pre, self.method)
         assert guess is not None
-        den = guess
+        den, orbitals = guess, None
         self.converger.reset()
         ctx = SCFContext(method=self.method, s=pre.s, x=pre.x)
         energy_prev = 0.0
@@ -109,10 +109,13 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         logger.info(tab.sprint_header())
         for cycle in range(1, self.max_iter + 1):
             with tab.add_timing("t"):
-                fock, energy = self.method.build_fock(intw, den, pre.hcore)
+                fock, energy = self.method.build_fock(
+                    intw, den, pre.hcore, orbitals=orbitals
+                )
                 energy += pre.e_nuc
                 cr = self.converger.step(ctx, fock, energy, den, cycle, tab)
-                den_p = gram(self.method.density_factor(cr.mo_coeff, cycle))
+                orb_p = self.method.density_factor(cr.mo_coeff, cycle)
+                den_p = gram(orb_p)
             r = SCFResult(energy=energy, fock=fock, den=den_p, **asdict(cr))
             tab.add_value(iter=cycle, de=energy - energy_prev, e=energy)
             self._hooks.hook_scf_poststep(r, tab)
@@ -120,7 +123,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
             if r.converged:
                 break
             energy_prev = energy
-            den = r.den
+            den, orbitals = r.den, orb_p
         else:
             logger.warning(f"SCF did not converge after {self.max_iter} cycles")
 

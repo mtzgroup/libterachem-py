@@ -53,7 +53,8 @@ def use_intbox_df_for(
         if "j" in terms:
             intw.j_fock, intw.j_grad = w.j_fock, w.j_grad
         if "k" in terms:
-            intw.k_fock, intw.k_grad = w.k_fock, w.k_grad
+            intw.k_fock, intw.k_fock_mo = w.k_fock, w.k_fock_mo
+            intw.k_grad, intw.k_grad_mo = w.k_grad, w.k_grad_mo
         yield intw
 
     return use_intbox_df
@@ -145,6 +146,34 @@ class DFIntegralWrapper:
             density, fr, lr, fock, different_J_and_K=1, symmetric=int(symmetric_density)
         )
 
+    def k_fock_mo(
+        self,
+        orbitals_left: NDArrayf64,
+        orbitals_right: NDArrayf64,
+        fock: NDArrayf64,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+        omega: float = 0.0,
+    ) -> None:
+        from terachem import intbox
+
+        c1, c2 = orbitals_left, orbitals_right
+        fr, lr = scale_full_range, scale_long_range
+        omega = _resolve_omega(self.opts, omega)
+        self._fit(fr, lr, omega, DFMode.LR_K)
+        n = c1.shape[1]
+        intbox.dfk_fock_gen_mo(
+            c1,
+            c2,
+            int(c1 is not c2),
+            n,
+            n,
+            0.5 * fr,
+            0.5 * lr,
+            fock,
+            different_J_and_K=1,
+        )
+
     def j_grad(
         self,
         density_left: NDArrayf64,
@@ -203,6 +232,41 @@ class DFIntegralWrapper:
             p2,
             different_X_and_Y=int(p1 is not p2 or not symmetric),
             asymmetric_X_or_Y=0,
+            grad=grad,
+            different_J_and_K=1,
+        )
+
+    def k_grad_mo(
+        self,
+        orbitals_left: NDArrayf64,
+        orbitals_right: NDArrayf64,
+        grad: NDArrayf64,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+        omega: float = 0.0,
+    ) -> None:
+        from terachem import intbox
+
+        c1, c2 = orbitals_left, orbitals_right
+        n, nonsym = c1.shape[1], int(c1 is not c2)
+        fr, lr = scale_full_range, scale_long_range
+        omega = _resolve_omega(self.opts, omega)
+        self._fit(fr, lr, omega, DFMode.LR_K)
+        intbox.dfk_grad_gen_mo(
+            self.opts.thre_jk_grad,
+            0.1 * self.opts.thre_spdp,
+            0.125 * fr,
+            0.125 * lr,
+            omega,
+            c1,
+            c2,
+            c1,
+            c2,
+            different_X1_and_X2=nonsym,
+            different_Y1_and_Y2=nonsym,
+            different_X_and_Y=0,
+            Nocc=n,
+            NMO=n,
             grad=grad,
             different_J_and_K=1,
         )

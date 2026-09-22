@@ -15,8 +15,10 @@ class FockBuilder[FockT: FockLike](Protocol):
         den: FockT,
         hcore: NDArrayf64,
         return_energy: bool = True,
+        *,
+        orbitals: FockT | None = None,
     ) -> tuple[FockT, float]:
-        """Build Fock matrix/matrices from density, and optionally compute energy."""
+        """Build Fock matrix/matrices from density/orbitals, and optionally compute energy."""
         ...
 
 

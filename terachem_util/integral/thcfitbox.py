@@ -70,7 +70,7 @@ def use_thcfitbox_for(
         if "j" in terms:
             intw.j_fock = w.j_fock
         if "k" in terms:
-            intw.k_fock = w.k_fock
+            intw.k_fock, intw.k_fock_mo = w.k_fock, w.k_fock_mo
         yield intw
 
     return use_thcfitbox
@@ -110,6 +110,26 @@ class THCIntegralWrapper:
         _no_long_range(scale_long_range)
         d = asarray(density, device_like=self.x)
         b = self.x @ d @ self.x.T
+        b *= self.z
+        k = self.x.T @ (b @ self.x)
+        fock += scale_full_range * asnumpy(k)
+
+    def k_fock_mo(
+        self,
+        orbitals_left: NDArrayf64,
+        orbitals_right: NDArrayf64,
+        fock: NDArrayf64,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+        omega: float = 0.0,
+    ) -> None:
+        _no_long_range(scale_long_range)
+        a = self.x @ asarray(orbitals_left, device_like=self.x)
+        if orbitals_right is not orbitals_left:
+            c = self.x @ asarray(orbitals_right, device_like=self.x)
+        else:
+            c = a
+        b = a @ c.T
         b *= self.z
         k = self.x.T @ (b @ self.x)
         fock += scale_full_range * asnumpy(k)

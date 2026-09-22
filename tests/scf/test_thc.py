@@ -78,6 +78,22 @@ def test_thc_contraction(water_fit, water_density):
     np.testing.assert_allclose(kt, _einsum_jk(x, z, asym)[1], atol=1e-8, rtol=0)
 
 
+@pytest.mark.parametrize("symmetric", [True, False])
+def test_thc_k_fock_mo_matches_k_fock(water_fit, symmetric):
+    _, _, w = water_fit
+    nao = w.x.shape[1]
+    rng = np.random.default_rng(7)
+    g = rng.normal(size=(nao, 10))[:, ::2] * 0.3
+    h = g if symmetric else rng.normal(size=g.shape) * 0.3
+    f0 = rng.normal(size=(nao, nao))
+    f_mo, f_den, f_ref = f0.copy(), f0.copy(), f0.copy()
+    w.k_fock_mo(g, h, f_mo, 0.7)
+    w.k_fock(g @ h.T, f_den, 0.7, symmetric_density=symmetric)
+    np.testing.assert_allclose(f_mo, f_den, atol=1e-10, rtol=0)
+    w.k_fock_mo(g[:, :0], h[:, :0], f0, 0.7)
+    np.testing.assert_array_equal(f0, f_ref)
+
+
 def test_thc_jk_vs_df(water_fit, water_density):
     """Validate THC J/K against the density-fitted J/K it is fitted against"""
     den = water_density
@@ -146,5 +162,7 @@ def test_thc_rejects_range_separation(water_fit):
     den, fock = np.eye(nao), np.zeros((nao, nao))
     with pytest.raises(NotImplementedError):
         w.k_fock(den, fock, 0.0, 0.2, 0.3)
+    with pytest.raises(NotImplementedError):
+        w.k_fock_mo(den[:, :2], den[:, :2], fock, 0.0, 0.2, 0.3)
     with pytest.raises(NotImplementedError):
         w.j_fock(den, fock, 0.0, 0.2)

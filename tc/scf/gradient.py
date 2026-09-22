@@ -1,7 +1,7 @@
 from .protocol import SCFMethod, is_dft, SCFResult, KParams
 from .hf import RHFConverter, UHFConverter, ROHFConverter
 from .hook import HookRegistry
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntWrapper, k_grad_maybe_mo
 from terachem_util.typing import FockLike, NDArrayf64, NDArrayf64pair
 from terachem_util.system import System
 
@@ -24,7 +24,8 @@ def gradient[FockT: FockLike](
     intw.nn_repulsion_grad(grad)
     w = energy_weighted_density(method, r)
     intw.overlap_grad(-w, grad)
-    _gradient(method, intw, r.den, grad)
+    orbitals = method.density_factor(r.mo_coeff, 0)
+    _gradient(method, intw, r.den, orbitals, grad)
     if hooks:
         hooks.hook_gradient_postrun(method, intw, r.den, grad)
     return grad
@@ -35,6 +36,7 @@ def _gradient[FockT: FockLike](
     method: SCFMethod[FockT, Any],
     intw: IntWrapper,
     den: FockT,
+    orbitals: FockT,
     grad: NDArrayf64,
 ) -> None:
     raise ValueError(f"Unsupported method: {method.__class__.__name__}")
@@ -45,6 +47,7 @@ def _gradient_closed_shell(
     method: SCFMethod[NDArrayf64, Any],
     intw: IntWrapper,
     den: NDArrayf64,
+    orbitals: NDArrayf64,
     grad: NDArrayf64,
 ) -> None:
     assert method.restricted
@@ -54,7 +57,7 @@ def _gradient_closed_shell(
     intw.j_grad(den, den, grad)
     k = get_k_params(method)
     if k:
-        intw.k_grad(den, den, grad, True, -0.5 * k.fr, -0.5 * k.lr, k.omega)
+        k_grad_maybe_mo(intw, den, orbitals, grad, -0.5 * k.fr, -0.5 * k.lr, k.omega)
     if is_dft(method):
         intw.xc_grad(den * 0.5, grad)
 
@@ -65,9 +68,11 @@ def _gradient_open_shell(
     method: SCFMethod[NDArrayf64pair, Any],
     intw: IntWrapper,
     den: NDArrayf64pair,
+    orbitals: NDArrayf64pair,
     grad: NDArrayf64,
 ) -> None:
     da, db = den
+    ga, gb = orbitals
     d_total = da + db
     ptgrad = np.zeros_like(grad)
     intw.hcore_grad(d_total, grad, ptgrad)
@@ -75,10 +80,9 @@ def _gradient_open_shell(
     intw.j_grad(d_total, d_total, grad)
     k = get_k_params(method)
     if k:
-        da2, db2 = da * 2, db * 2
-        sym = not method.restricted  # ROHF: gen, UHF: sym
-        intw.k_grad(da2, da2, grad, sym, -0.25 * k.fr, -0.25 * k.lr, k.omega)
-        intw.k_grad(db2, db2, grad, sym, -0.25 * k.fr, -0.25 * k.lr, k.omega)
+        fr, lr = -0.25 * k.fr, -0.25 * k.lr
+        k_grad_maybe_mo(intw, da * 2, ga * np.sqrt(2.0), grad, fr, lr, k.omega)
+        k_grad_maybe_mo(intw, db * 2, gb * np.sqrt(2.0), grad, fr, lr, k.omega)
     if is_dft(method):
         intw.uxc_grad(da, db, grad)
 

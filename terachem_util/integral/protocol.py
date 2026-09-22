@@ -145,6 +145,18 @@ class KFock(Protocol):
     ) -> None: ...
 
 
+class KFockMO(Protocol):
+    def __call__(
+        self,
+        orbitals_left: NDArrayf64,
+        orbitals_right: NDArrayf64,
+        fock: NDArrayf64,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+        omega: float = 0.0,
+    ) -> None: ...
+
+
 class KGrad(Protocol):
     def __call__(
         self,
@@ -152,6 +164,18 @@ class KGrad(Protocol):
         density_right: NDArrayf64,
         grad: NDArrayf64,
         symmetric: bool,
+        scale_full_range: float = 1.0,
+        scale_long_range: float = 0.0,
+        omega: float = 0.0,
+    ) -> None: ...
+
+
+class KGradMO(Protocol):
+    def __call__(
+        self,
+        orbitals_left: NDArrayf64,
+        orbitals_right: NDArrayf64,
+        grad: NDArrayf64,
         scale_full_range: float = 1.0,
         scale_long_range: float = 0.0,
         omega: float = 0.0,
@@ -210,7 +234,9 @@ class IntWrapper(Protocol):
     j_fock: JFock
     j_grad: JGrad
     k_fock: KFock
+    k_fock_mo: KFockMO | None
     k_grad: KGrad
+    k_grad_mo: KGradMO | None
     xc_fock: XCFock
     uxc_fock: UXCFock
     xc_grad: XCGrad
@@ -234,7 +260,9 @@ class Integrals:
     j_fock: JFock = field(init=False)
     j_grad: JGrad = field(init=False)
     k_fock: KFock = field(init=False)
+    k_fock_mo: KFockMO | None = field(default=None, init=False)
     k_grad: KGrad = field(init=False)
+    k_grad_mo: KGradMO | None = field(default=None, init=False)
     xc_fock: XCFock = field(init=False)
     uxc_fock: UXCFock = field(init=False)
     xc_grad: XCGrad = field(init=False)

@@ -1,14 +1,16 @@
 from tc.scf.scf import SCF
-from tc.scf.hf import rhf, uhf
-from tc.scf.dft import uks, functional
+from tc.scf.hf import rhf, uhf, rohf
+from tc.scf.dft import rks, uks, functional
 from tc.scf.converger import DIIS
 from terachem_util.system import System
-from terachem_util.integral import IntOptions, use_df_integral
+from terachem_util.integral import IntOptions, use_df_integral, chained
 
 from attrs import evolve
 
 import numpy as np
 import pytest
+
+from contextlib import contextmanager
 
 
 WATER = System.from_str("O 0 0 0\nH 0 -1.4 1.1\nH 0 1.4 1.1", unit="Bohr")
@@ -19,7 +21,7 @@ DF = use_df_integral("cc-pvdz-rifit")
 # fmt: off
 # References: PySCF 2.14 (cart=True, cc-pvdz/cc-pvdz-ri, conv_tol=1e-12, Bohr),
 # except O2 from TeraChem tests/DensityFitting/o2_cc_pvdz_uhf (PySCF 2.7).
-REFERNCE_CASES = dict(
+REFERENCE_CASES = dict(
     water_jk=(
         WATER, rhf, DF,
         -76.02831026609242,
@@ -45,8 +47,8 @@ REFERNCE_CASES = dict(
 
 @pytest.mark.parametrize(
     "mol,method,factory,energy,gradient",
-    REFERNCE_CASES.values(),
-    ids=REFERNCE_CASES.keys(),
+    REFERENCE_CASES.values(),
+    ids=REFERENCE_CASES.keys(),
 )
 def test_df_reference(mol, method, factory, energy, gradient):
     scf = SCF(
@@ -87,40 +89,38 @@ def test_df_range_separated():
 
 # fmt: off
 FD_GRAD_CASES = dict(
-    #              term, scale, distinct, symmetric, (fr, lr, omega)
-    k_fr_sym=      ("k", -0.5, False,  True, (1.0, 0.0, 0.0)),
-    k_lr_distinct= ("k", -0.5, True,   True, (0.0, 1.0, 0.3)),
-    k_mixed_nonsym=("k", -0.5, False, False, (0.2, 0.7, 0.3)),
-    j_fr_ident=    ("j",  1.0, False,  True, (1.0, 0.0, 0.0)),
-    j_lr_distinct= ("j",  1.0, True,   True, (0.0, 1.0, 0.3)),
-    j_mixed_ident= ("j", -1.0, False,  True, (0.2, 0.7, 0.3)),
+    #              term, distinct, symmetric, (fr, lr, omega)
+    k_fr_sym=      ("k", False,  True, (1.0, 0.0, 0.0)),
+    k_lr_distinct= ("k", True,   True, (0.0, 1.0, 0.3)),
+    k_mixed_nonsym=("k", False, False, (0.2, 0.7, 0.3)),
+    j_fr_ident=    ("j", False,  True, (1.0, 0.0, 0.0)),
+    j_lr_distinct= ("j", True,   True, (0.0, 1.0, 0.3)),
+    j_mixed_ident= ("j", False,  True, (0.2, 0.7, 0.3)),
 )
 # fmt: on
 
 
 @pytest.mark.parametrize(
-    "term,scale,distinct,symmetric,range_parameters",
+    "term,distinct,symmetric,range_parameters",
     FD_GRAD_CASES.values(),
     ids=FD_GRAD_CASES.keys(),
 )
-def test_df_gradient_finite_difference(
-    term, scale, distinct, symmetric, range_parameters
-):
+def test_df_gradient_finite_difference(term, distinct, symmetric, range_parameters):
     opts = IntOptions(thre_all=1e-14).double()
     rng = np.random.default_rng(42)
+
+    def random_density(n):
+        a = rng.normal(size=(n, n)) * 0.1
+        return a + a.T if symmetric else a
+
     with DF(H2, "cc-pvdz", opts=opts) as w:
-        p = rng.normal(size=(w.bi.nao_cart, w.bi.nao_cart)) * 0.1
-        q = rng.normal(size=p.shape) * 0.1 if distinct else p
-        if symmetric:
-            p = np.ascontiguousarray(p + p.T)
-            q = np.ascontiguousarray(q + q.T) if distinct else p
-        fr, lr, omega = range_parameters
-        fr, lr = fr * scale, lr * scale
+        p = random_density(w.bi.nao_cart)
+        q = random_density(w.bi.nao_cart) if distinct else p
         g = np.zeros_like(H2.geometry)
         if term == "j":
-            w.j_grad(p, q, g, fr, lr, omega)
+            w.j_grad(p, q, g, *range_parameters)
         else:
-            w.k_grad(p, q, g, symmetric, fr, lr, omega)
+            w.k_grad(p, q, g, symmetric, *range_parameters)
     energies = []
     h = 1e-4
     for dz in (-h, h):
@@ -129,9 +129,9 @@ def test_df_gradient_finite_difference(
         with DF(evolve(H2, geometry=xyz), "cc-pvdz", opts=opts) as w:
             f = np.zeros_like(p)
             if term == "j":
-                w.j_fock(q, f, fr, lr, omega)
+                w.j_fock(q, f, *range_parameters)
             else:
-                w.k_fock(q, f, fr, lr, omega, symmetric_density=symmetric)
+                w.k_fock(q, f, *range_parameters, symmetric_density=symmetric)
             energies.append(0.5 * np.sum(p * f))
     np.testing.assert_allclose(
         g[1, 2], (energies[1] - energies[0]) / (2 * h), atol=2e-7, rtol=0
@@ -157,3 +157,86 @@ def test_df_distinct_nonsymmetric_gradient_rejected():
         p = np.eye(w.bi.nao_cart)
         with pytest.raises(AssertionError, match="identical nonsymmetric"):
             w.k_grad(p, p.copy(), np.zeros_like(H2.geometry), False)
+
+
+@pytest.mark.parametrize("symmetric", [True, False])
+@pytest.mark.parametrize(
+    "range_parameters", [(0.7, 0.0, 0.0), (0.0, -0.4, 0.3), (0.2, 0.7, 0.3)]
+)
+def test_df_k_mo_matches_k(range_parameters, symmetric):
+    with DF(WATER, "cc-pvdz", opts=IntOptions(thre_all=1e-14).double()) as w:
+        assert w.k_fock_mo is not None and w.k_grad_mo is not None
+        rng = np.random.default_rng(7)
+        nao = w.bi.nao_cart
+        g = rng.normal(size=(nao, 10))[:, ::2] * 0.3
+        h = g if symmetric else rng.normal(size=g.shape) * 0.3
+        d = g @ h.T
+        f0 = rng.normal(size=(nao, nao))
+        g0 = rng.normal(size=WATER.geometry.shape)
+        f_mo, f_den, f_empty = f0.copy(), f0.copy(), f0.copy()
+        g_mo, g_den, g_empty = g0.copy(), g0.copy(), g0.copy()
+        w.k_fock_mo(g, h, f_mo, *range_parameters)
+        w.k_fock(d, f_den, *range_parameters, symmetric_density=symmetric)
+        w.k_grad_mo(g, h, g_mo, *range_parameters)
+        w.k_grad(d, d, g_den, symmetric, *range_parameters)
+        np.testing.assert_allclose(f_mo, f_den, atol=1e-10, rtol=0)
+        np.testing.assert_allclose(g_mo, g_den, atol=1e-10, rtol=0)
+        w.k_fock_mo(g[:, :0], h[:, :0], f_empty, *range_parameters)
+        w.k_grad_mo(g[:, :0], h[:, :0], g_empty, *range_parameters)
+        np.testing.assert_array_equal(f_empty, f0)
+        np.testing.assert_array_equal(g_empty, g0)
+
+
+# fmt: off
+MO_K_CASES = dict(
+    water_rhf=(WATER, rhf),
+    o2_rohf=  (O2, rohf),
+    water_rks=(WATER, lambda: rks(functional("wb97x"))),
+    o2_uks=   (O2, lambda: uks(functional("wb97x"))),
+)
+# fmt: on
+
+
+@pytest.mark.parametrize("mol,method", MO_K_CASES.values(), ids=MO_K_CASES.keys())
+def test_df_scf_k_mo_matches_k(mol, method):
+    fock_calls, grad_calls = [], []
+    mo = chained(DF, spy_mo("k_fock_mo", fock_calls), spy_mo("k_grad_mo", grad_calls))
+    results = []
+    for factory in (mo, chained(DF, without_mo_k)):
+        scf = SCF(
+            mol,
+            "cc-pvdz",
+            method(),
+            integral_factory=factory,
+            intopts=IntOptions(thre_all=1e-14).double(),
+            converger=DIIS(conv_thre=1e-7),
+            timing=True,
+        )
+        with scf.session() as s:
+            assert s.result.converged
+            results.append((s.energy(), s.gradient()))
+    assert fock_calls and grad_calls
+    (e_mo, g_mo), (e_den, g_den) = results
+    np.testing.assert_allclose(e_mo, e_den, atol=1e-9, rtol=0)
+    np.testing.assert_allclose(g_mo, g_den, atol=1e-7, rtol=0)
+
+
+@contextmanager
+def without_mo_k(intw):
+    intw.k_fock_mo = intw.k_grad_mo = None
+    yield intw
+
+
+def spy_mo(name, calls):
+    @contextmanager
+    def spy(intw):
+        inner = getattr(intw, name)
+
+        def mo(orbitals, *args):
+            calls.append(orbitals.shape[1])
+            inner(orbitals, *args)
+
+        setattr(intw, name, mo)
+        yield intw
+
+    return spy

@@ -94,6 +94,13 @@ class TimedIntegralWrapper:
     def k_fock(self, *args, **kwargs):
         return self._wrap(lambda: self.intw.k_fock(*args, **kwargs), "t_k")
 
+    @property
+    def k_fock_mo(self):
+        inner = self.intw.k_fock_mo
+        if inner is None:
+            return None
+        return lambda *a, **k: self._wrap(lambda: inner(*a, **k), "t_k")
+
     def xc_fock(self, *args, **kwargs):
         return self._wrap(lambda: self.intw.xc_fock(*args, **kwargs), "t_xc")
 

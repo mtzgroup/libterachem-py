@@ -5,7 +5,7 @@ from terachem_util.dft import (
     setup_functionals as setup_functionals_builtin,
     setup_functionals_libxc,
 )
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntWrapper, k_fock_maybe_mo
 from terachem_util.typing import NDArrayf64, NDArrayf64pair, FockLike
 
 import numpy as np
@@ -41,12 +41,14 @@ class RKSBuilder:
         den: NDArrayf64,
         hcore: NDArrayf64,
         return_energy: bool = True,
+        *,
+        orbitals: NDArrayf64 | None = None,
     ) -> tuple[NDArrayf64, float]:
         fock = np.copy(hcore)
         intw.j_fock(den, fock, 1.0)
         if self.k_params:
             fr, lr, omega = self.k_params.fr, self.k_params.lr, self.k_params.omega
-            intw.k_fock(den, fock, -0.5 * fr, -0.5 * lr, omega)
+            k_fock_maybe_mo(intw, den, orbitals, fock, -0.5 * fr, -0.5 * lr, omega)
         energy = 0.0
         if return_energy:
             energy = float(np.einsum("pq,pq->", fock + hcore, den)) / 2
@@ -87,16 +89,19 @@ class SpinKSFockBuilder:
         den: NDArrayf64pair,
         hcore: NDArrayf64,
         return_energy: bool = True,
+        *,
+        orbitals: NDArrayf64pair | None = None,
     ) -> tuple[NDArrayf64pair, float]:
         da, db = den
+        ga, gb = orbitals or (None, None)
         dtot = da + db
         fa = np.copy(hcore)
         intw.j_fock(dtot, fa, 1.0)
         fb = np.copy(fa)
         if self.k_params:
             fr, lr, omega = self.k_params.fr, self.k_params.lr, self.k_params.omega
-            intw.k_fock(da, fa, -fr, -lr, omega)
-            intw.k_fock(db, fb, -fr, -lr, omega)
+            k_fock_maybe_mo(intw, da, ga, fa, -fr, -lr, omega)
+            k_fock_maybe_mo(intw, db, gb, fb, -fr, -lr, omega)
         energy = 0.0
         if return_energy:
             ea = np.einsum("pq,pq->", fa + hcore, da)

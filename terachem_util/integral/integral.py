@@ -2,10 +2,17 @@ from .periodicbox import use_periodicbox
 from .intbox import use_intbox
 from .intbox_ecp import use_intbox_ecp
 from .dftbox import use_dft
-from .protocol import Integrals, IntOptions, IntegralFactory, IntegralContext
+from .protocol import (
+    Integrals,
+    IntOptions,
+    IntegralFactory,
+    IntegralContext,
+    IntWrapper,
+)
 from ..context import ensure_gpubox
 from ..system import System, PeriodicSystem
 from ..basis import BasisInfo, MAX_ANGMOM_AUX
+from ..typing import NDArrayf64
 
 from contextlib import contextmanager, ExitStack
 from collections.abc import Iterator
@@ -50,3 +57,33 @@ def chained(factory: IntegralFactory, *wrappers: IntegralContext) -> IntegralFac
             yield intw
 
     return composed
+
+
+def k_fock_maybe_mo(
+    intw: IntWrapper,
+    den: NDArrayf64,
+    orbitals: NDArrayf64 | None,
+    fock: NDArrayf64,
+    fr: float,
+    lr: float = 0.0,
+    omega: float = 0.0,
+) -> None:
+    if orbitals is not None and intw.k_fock_mo is not None:
+        intw.k_fock_mo(orbitals, orbitals, fock, fr, lr, omega)
+    else:
+        intw.k_fock(den, fock, fr, lr, omega)
+
+
+def k_grad_maybe_mo(
+    intw: IntWrapper,
+    den: NDArrayf64,
+    orbitals: NDArrayf64 | None,
+    grad: NDArrayf64,
+    fr: float,
+    lr: float = 0.0,
+    omega: float = 0.0,
+) -> None:
+    if orbitals is not None and intw.k_grad_mo is not None:
+        intw.k_grad_mo(orbitals, orbitals, grad, fr, lr, omega)
+    else:
+        intw.k_grad(den, den, grad, True, fr, lr, omega)
