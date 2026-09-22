@@ -96,8 +96,7 @@ jobs:
     steps:
       - name: Test the wheel against the cu${{ matrix.cuda }} runtime
         run: |
-          t=$RUNNER_TEMP/test
-          mkdir -p "$t"
+          t=$(mktemp -d /tmp/libtcpy-test.XXXXXX)
           cp -a /_work/libterachem-py/{pyproject.toml,tests,example} "$t"/
           python -m venv "$t/.venv"
           "$t/.venv/bin/pip" install \
