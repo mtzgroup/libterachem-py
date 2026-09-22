@@ -39,8 +39,8 @@ class FockConverter[FockT: FockLike, EffFockT: FockLike](Protocol):
         """Diagonalize Fock matrix and return (mo_energy, mo_coeff)."""
         ...
 
-    def build_density(self, mo_coeff: EffFockT, cycle: int) -> FockT:
-        """Build new density from MO coefficients."""
+    def density_factor(self, mo_coeff: EffFockT, cycle: int) -> FockT:
+        """Get occupation-weighted occupied MO coefficients."""
         ...
 
 

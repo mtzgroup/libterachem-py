@@ -14,6 +14,7 @@ from .incremental import IncrementalJKIntegralWrapper, has_diffuse_functions
 from .util import Tabulator, TimedIntegralWrapper
 from terachem_util.system import System
 from terachem_util.integral import IntWrapper, IntOptions, IntegralFactory, use_integral
+from terachem_util.linalg import gram
 from terachem_util.typing import FockLike
 
 from attrs import define, Factory, field, asdict
@@ -111,7 +112,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
                 fock, energy = self.method.build_fock(intw, den, pre.hcore)
                 energy += pre.e_nuc
                 cr = self.converger.step(ctx, fock, energy, den, cycle, tab)
-                den_p = self.method.build_density(cr.mo_coeff, cycle)
+                den_p = gram(self.method.density_factor(cr.mo_coeff, cycle))
             r = SCFResult(energy=energy, fock=fock, den=den_p, **asdict(cr))
             tab.add_value(iter=cycle, de=energy - energy_prev, e=energy)
             self._hooks.hook_scf_poststep(r, tab)

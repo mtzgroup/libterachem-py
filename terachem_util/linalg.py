@@ -2,7 +2,7 @@ import numpy as np
 import scipy.linalg
 from numpy.typing import NDArray
 
-from .typing import NDArrayf64
+from .typing import NDArrayf64, FockLike
 
 import importlib.util
 
@@ -26,13 +26,10 @@ def diagonalize_fock(fock: NDArrayf64, x: NDArrayf64) -> tuple[NDArrayf64, NDArr
     return evals, c
 
 
-def build_density(c: NDArrayf64, nocc: int, restricted: bool = True) -> NDArrayf64:
-    """Build density matrix from MO coefficients."""
-    c_occ = c[:, :nocc]
-    den = c_occ @ c_occ.T
-    if restricted:
-        den *= 2
-    return den
+def gram[T: FockLike](g: T) -> T:
+    if isinstance(g, np.ndarray):
+        return g @ g.T
+    return tuple(x @ x.T for x in g)  # type: ignore
 
 
 def eigh_maybe_gpu[T: np.floating](

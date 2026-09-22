@@ -15,7 +15,7 @@ from terachem_util.ci import (
 )
 from terachem.types.cibox import CiSolveRequest
 from terachem_util.system import System
-from terachem_util.linalg import diagonalize_fock, build_density
+from terachem_util.linalg import diagonalize_fock
 
 import numpy as np
 
@@ -68,7 +68,8 @@ nocc = mol.n_electrons // 2
 def load_c0_to_density(c0_file):
     c0 = np.fromfile(c0_file, dtype=np.float64)
     c0 = c0.reshape((int(len(c0) ** 0.5), -1))
-    return build_density(c0, nocc)
+    c_occ = c0[:, :nocc]
+    return 2.0 * c_occ @ c_occ.T
 
 
 intopts = IntOptions().double()

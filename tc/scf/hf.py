@@ -1,5 +1,5 @@
 from .protocol import SCFMethod
-from terachem_util.linalg import diagonalize_fock, build_density
+from terachem_util.linalg import diagonalize_fock
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64, NDArrayf64pair
 
@@ -48,8 +48,8 @@ class RHFConverter:
     ) -> tuple[NDArrayf64, NDArrayf64]:
         return diagonalize_fock(fock, x)
 
-    def build_density(self, mo_coeff: NDArrayf64, cycle: int) -> NDArrayf64:
-        return build_density(mo_coeff, self.nocc, restricted=True)
+    def density_factor(self, mo_coeff: NDArrayf64, cycle: int) -> NDArrayf64:
+        return np.sqrt(2.0) * mo_coeff[:, : self.nocc]
 
 
 class RHF(RHFBuilder, RHFConverter):
@@ -110,14 +110,12 @@ class UHFConverter:
         eps_b, cb = diagonalize_fock(fb, x)
         return (eps_a, eps_b), (ca, cb)
 
-    def build_density(self, mo_coeff: NDArrayf64pair, cycle: int) -> NDArrayf64pair:
+    def density_factor(self, mo_coeff: NDArrayf64pair, cycle: int) -> NDArrayf64pair:
         ca, cb = mo_coeff
         na, nb = self.nocc
         if self.mix_angle and self.mix_angle != 0.0 and cycle == 1:
             UHFConverter._mix_frontier_orbitals(ca, na, self.mix_angle)
-        da = build_density(ca, na, restricted=False)
-        db = build_density(cb, nb, restricted=False)
-        return da, db
+        return ca[:, :na], cb[:, :nb]
 
     @staticmethod
     def _mix_frontier_orbitals(ca: NDArrayf64, na: int, mix_angle: float):
@@ -181,14 +179,11 @@ class ROHFConverter:
     ) -> tuple[NDArrayf64, NDArrayf64]:
         return diagonalize_fock(fock, x)
 
-    def build_density(self, mo_coeff: NDArrayf64, cycle: int) -> NDArrayf64pair:
+    def density_factor(self, mo_coeff: NDArrayf64, cycle: int) -> NDArrayf64pair:
         # orbitals for the next cycle
         self._c = mo_coeff
         ndocc, nopen = self.nocc
-        nalpha_occ = ndocc + nopen
-        da = build_density(mo_coeff, nalpha_occ, restricted=False)
-        db = build_density(mo_coeff, ndocc, restricted=False)
-        return da, db
+        return mo_coeff[:, : ndocc + nopen], mo_coeff[:, :ndocc]
 
     @staticmethod
     def _build_effective_fock(

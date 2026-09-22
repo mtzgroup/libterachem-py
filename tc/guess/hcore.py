@@ -1,4 +1,5 @@
 from ..scf.protocol import SCFMethod, PreSCFData
+from terachem_util.linalg import gram
 from terachem_util.typing import FockLike, NDArrayf64
 
 from typing import Any
@@ -19,5 +20,4 @@ def _hcore_guess[FockT: FockLike](
     if not method.restricted:
         fock = (hcore, hcore)
     _, mo_coeff = method.diagonalize(fock, x)
-    den = method.build_density(mo_coeff, 0)
-    return den
+    return gram(method.density_factor(mo_coeff, 0))
