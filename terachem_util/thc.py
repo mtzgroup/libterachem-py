@@ -1,5 +1,5 @@
 from .basis import BasisInfo, Shells
-from .context import use
+from .context import use, require_single_gpu
 from .system import System
 from .typing import NDArrayf64
 from terachem.types.thcfitbox import THCFitBoxParams
@@ -58,6 +58,7 @@ def fit_thc(
     """Fit THC tensors X (npt x nao) and Z (npt x npt) for the current geometry."""
     from terachem import thcfitbox, gridbox
 
+    require_single_gpu("THC fitting")
     with use(thcfitbox, gridbox):
         g = grid(system, bi.shells_by_angmom)
         npt = thcfitbox.init_and_prune(

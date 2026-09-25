@@ -6,7 +6,7 @@ import numpy as np
 
 from terachem import gridbox, thcfitbox
 from terachem.types.thcfitbox import THCFitBoxMethod, THCFitBoxParams
-from terachem_util.context import use
+from terachem_util.context import use, gpubox
 from terachem_util.integral import use_integral, IntOptions
 from terachem_util.data import atomic_radius
 from terachem_util.system import System
@@ -45,6 +45,7 @@ def main() -> None:
     atom_radius = np.asarray(atomic_radius[mol.atm_names], dtype=np.float64) / Bohr
 
     with (
+        use(gpubox([0])),
         use_integral(mol, "cc-pvdz", aux_basis="cc-pvdz-ri", opts=opts) as intw,
         use(thcfitbox, gridbox),
     ):

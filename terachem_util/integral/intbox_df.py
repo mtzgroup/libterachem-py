@@ -7,6 +7,7 @@ from .protocol import (
     IntegralFactory,
     JKTerms,
 )
+from ..context import require_single_gpu
 from ..typing import NDArrayf64
 
 from attrs import define, field
@@ -181,7 +182,7 @@ class DFIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ) -> None:
-        from terachem import intbox, gpubox
+        from terachem import intbox
 
         p1, p2 = density_left, density_right
         fr, lr = scale_full_range, scale_long_range
@@ -189,9 +190,7 @@ class DFIntegralWrapper:
         assert symmetric or (p1 is p2), (
             "DF k_grad requires identical nonsymmetric densities"
         )
-        assert gpubox.GPUBox.num_gp_ustreams() == 1, (
-            "DF k_grad requires a single GPU stream"
-        )
+        require_single_gpu("DF K gradient")
         self._fit(fr, lr, omega, DFMode.LR_K)
         # The asymmetric flag transposes Y; contract both inputs explicitly instead.
         intbox.dfk_grad_gen(

@@ -51,6 +51,15 @@ def ensure_gpubox():
     _ACTIVE_BOXES.add(box)
 
 
+def require_single_gpu(feature: str) -> None:
+    from terachem import gpubox
+
+    if gpubox.GPUBox.num_gp_ustreams() > 1:
+        raise NotImplementedError(
+            f"{feature} does not support multiple GPU streams yet"
+        )
+
+
 @define
 class WrappedBox[T]:
     startup: Callable[[], None]
