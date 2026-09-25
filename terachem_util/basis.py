@@ -81,6 +81,9 @@ class BasisConverter(Protocol):
     cartesian_to_spherical: Callable[[NDArrayf64, NDArrayf64], None]
 
 
+type Shells = list[list[tuple[int, NDArrayf64, NDArrayf64]]]
+
+
 @define
 class BasisInfo:
     nao_cart: int
@@ -99,7 +102,7 @@ class BasisInfo:
         ...,
     ]
     """
-    shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]]
+    shells_by_angmom: Shells
     """Shells from all atoms, grouped by angular momentum.
 
     e.g.
@@ -226,13 +229,17 @@ class BasisInfo:
 
 
 class ShellInitializer(Protocol):
-    init_shell: Callable[[int, int, int, NDArrayf64, NDArrayf64], None]
+    def init_shell(
+        self, angl: int, iatom: int, nprim: int, exps: NDArrayf64, coeffs: NDArrayf64, /
+    ) -> None: ...
 
 
 class AuxShellInitializer(Protocol):
-    init_shell_auxiliary: Callable[[int, int, int, NDArrayf64, NDArrayf64], None]
-    startup_auxiliary: Callable[[], None]
-    set_spherical_auxiliary: Callable[[bool], None]
+    def init_shell_auxiliary(
+        self, angl: int, iatom: int, nprim: int, exps: NDArrayf64, coeffs: NDArrayf64, /
+    ) -> None: ...
+
+    def set_spherical_auxiliary(self, spherical: bool, /) -> None: ...
 
 
 def populate_basis_shells(
@@ -246,19 +253,8 @@ def populate_basis_shells(
     return bi
 
 
-def populate_auxbasis_shells(
-    box: AuxShellInitializer,
-    basis_name: str,
-    atm_names: list[str],
-) -> BasisInfo:
-    """Prepare box with the given auxiliary basis and atoms (max angmom = MAX_ANGMOM_AUX)."""
-    bi = BasisInfo.from_basis_file(basis_name, atm_names, max_angmom=MAX_ANGMOM_AUX)
-    box.startup_auxiliary()
-    box.set_spherical_auxiliary(False)
-    for angl, shells in enumerate(bi.shells_by_angmom):
-        for i, alpha, coeff in shells:
-            box.init_shell_auxiliary(angl, i, len(alpha), alpha, coeff)
-    return bi
+# NOTE: There isn't a `populate_auxbasis_shells` because aux basis requires startup and cleanup calls.
+#       Consider using `.integral.use_integral` instead.
 
 
 def initialize_integral_shells(
@@ -269,3 +265,14 @@ def initialize_integral_shells(
     for angl, shells in enumerate(shells_by_angmom):
         for i, alpha, coeff in shells:
             box.init_shell(angl, i, len(alpha), alpha, coeff)
+
+
+def initialize_auxbasis_shells(
+    box: AuxShellInitializer,
+    shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]],
+) -> None:
+    """Register auxiliary (Cartesian) shells with the box."""
+    box.set_spherical_auxiliary(False)
+    for angl, shells in enumerate(shells_by_angmom):
+        for i, alpha, coeff in shells:
+            box.init_shell_auxiliary(angl, i, len(alpha), alpha, coeff)

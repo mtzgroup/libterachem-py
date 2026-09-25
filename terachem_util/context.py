@@ -6,7 +6,8 @@ from attrs import define
 from contextlib import contextmanager
 from os import getenv
 from logging import getLogger
-from typing import Callable, Protocol
+from collections.abc import Callable
+from typing import Protocol
 
 
 logger = getLogger(__name__)
@@ -24,15 +25,17 @@ _ACTIVE_BOXES = set()
 @contextmanager
 def use(*boxes: TCBox):
     """Convience function to handle TeraChem Boxes startup and shutdown."""
-    for box in boxes:
-        if box in _ACTIVE_BOXES:
-            raise RuntimeError(f"Double initialization of {box}")
-        _ACTIVE_BOXES.add(box)
-        box.startup()
+    started: list[TCBox] = []
     try:
+        for box in boxes:
+            if box in _ACTIVE_BOXES:
+                raise RuntimeError(f"Double initialization of {box}")
+            box.startup()
+            _ACTIVE_BOXES.add(box)
+            started.append(box)
         yield
     finally:
-        for box in reversed(boxes):
+        for box in reversed(started):
             box.shutdown()
             _ACTIVE_BOXES.remove(box)
 

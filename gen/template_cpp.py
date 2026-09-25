@@ -78,6 +78,8 @@ def _args_transform(args: list[Arg]) -> Generator[tuple[str, str, str], None, No
                 arg_type, call = "std::string", f"{arg.name}.c_str()"
             case "char* const*":
                 arg_type, call = "std::vector<std::string>", f"list_str({arg.name})"
+            case "DFIntegralMode":
+                arg_type, call = "int", f"static_cast<DFIntegralMode>({arg.name})"
             case "PeriodicParameter":
                 arg_type = "PeriodicBox::PeriodicParameter"
             case "ActiveSpaceInfo":
