@@ -1,4 +1,4 @@
-from ...integral import IntOptions
+from ..protocol import IntOptions
 from ...typing import NDArrayf64
 
 from attrs import define

@@ -1,6 +1,7 @@
-from terachem_util.system import System
-from terachem_util.basis import BasisInfo
-from terachem_util.typing import NDArrayf64
+from .grid.protocol import GridIntegrator
+from ..system import System
+from ..basis import BasisInfo
+from ..typing import NDArrayf64
 
 from attrs import define, field, Factory, evolve
 
@@ -255,6 +256,7 @@ class IntWrapper(Protocol):
     uxc_fock: UXCFock
     xc_grad: XCGrad
     uxc_grad: UXCGrad
+    grid: GridIntegrator | None
 
 
 @define(slots=False)
@@ -282,6 +284,7 @@ class Integrals:
     uxc_fock: UXCFock = field(init=False)
     xc_grad: XCGrad = field(init=False)
     uxc_grad: UXCGrad = field(init=False)
+    grid: GridIntegrator | None = field(default=None, init=False)
 
 
 class IntegralFactory(Protocol):

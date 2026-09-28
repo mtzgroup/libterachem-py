@@ -1,10 +1,10 @@
 from .gridbox import MolecularGridIntegrator
 from .periodicbox import PeriodicGridIntegrator
 from .protocol import GridIntegrator
+from ..protocol import IntOptions
+from ...basis import Shells
 from ...system import System, PeriodicSystem
-from ...integral import IntOptions
-from ...typing import NDArrayf64
-from ..build import build_dft_grid
+from ...grid import build_dft_grid
 
 import logging
 
@@ -12,12 +12,9 @@ logger = logging.getLogger(__name__)
 
 
 def setup_grid(
-    mol: System,
-    shells_by_angmom: list[list[tuple[int, NDArrayf64, NDArrayf64]]],
-    grid_type: int = 1,
-    w_thre: float = 1e-15,
-) -> None:
-    grid = build_dft_grid(mol, shells_by_angmom, grid_type, w_thre)
+    mol: System, shells_by_angmom: Shells, opts: IntOptions
+) -> GridIntegrator:
+    grid = build_dft_grid(mol, shells_by_angmom, opts.grid_type, opts.w_thre)
     logger.info(
         f"DFT grid points: {grid.n_points} ({grid.n_points // grid.natoms} points/atom)"
     )
@@ -34,6 +31,7 @@ def setup_grid(
             grid.atom_xyz,
             grid.atom_radius,
         )
+        return PeriodicGridIntegrator(opts)
     else:
         from terachem import gridbox
 
@@ -47,10 +45,4 @@ def setup_grid(
             grid.atom_xyz,
             grid.atom_radius,
         )
-
-
-def grid_integrator(opts: IntOptions, periodic: bool) -> GridIntegrator:
-    if periodic:
-        return PeriodicGridIntegrator(opts)
-    else:
         return MolecularGridIntegrator(opts)

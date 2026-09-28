@@ -25,11 +25,11 @@ def use_dft(intw: Integrals) -> Iterator[Integrals]:
 @contextmanager
 def use_xc_grid(intw: Integrals) -> Iterator[Integrals]:
     from terachem import gridbox
-    from ..grid import setup_grid
+    from .grid.integrator import setup_grid
 
     system, bi, opts = intw.system, intw.bi, intw.opts
     with use(gridbox):
-        setup_grid(system, bi.shells_by_angmom, opts.grid_type, opts.w_thre)
+        intw.grid = setup_grid(system, bi.shells_by_angmom, opts)
         yield intw
 
 

@@ -11,6 +11,7 @@ from .protocol import (
     JKTerms,
     KParams,
     XCFunctional,
+    GridIntegrator,
 )
 
 __all__ = [
@@ -21,6 +22,7 @@ __all__ = [
     "JKTerms",
     "KParams",
     "XCFunctional",
+    "GridIntegrator",
     "IntWrapper",
     "Integrals",
     "IntOptions",

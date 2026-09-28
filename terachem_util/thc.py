@@ -1,5 +1,6 @@
 from .basis import BasisInfo, Shells
 from .context import use, require_single_gpu
+from .grid import MolecularGrid, build_dft_grid, build_thc_grid
 from .system import System
 from .typing import NDArrayf64
 from terachem.types.thcfitbox import THCFitBoxParams
@@ -7,11 +8,6 @@ from terachem.types.thcfitbox import THCFitBoxParams
 import numpy as np
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from .grid import MolecularGrid
-
 
 type GridBuilder = Callable[[System, Shells], MolecularGrid]
 
@@ -20,8 +16,6 @@ def dft_grid(
     grid_type: int = 0, w_thre: float = 1e-11, pruning: bool = True
 ) -> GridBuilder:
     """A `GridBuilder` producing a standard DFT quadrature grid."""
-    from .grid import build_dft_grid
-
     return lambda mol, shells: build_dft_grid(
         mol, shells, grid_type, w_thre, pruning, preserve_order=True
     )
@@ -34,8 +28,6 @@ def rdvr_grid(
     grid_dir: str | None = None,
 ) -> GridBuilder:
     """A `GridBuilder` reading a radial-DVR grid from file."""
-    from .grid import build_thc_grid
-
     return lambda mol, _shells: build_thc_grid(
         mol, grid_type, grid_name, grid_dir, w_thre
     )
