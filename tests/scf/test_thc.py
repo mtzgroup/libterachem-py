@@ -16,6 +16,8 @@ from terachem_util.linalg import asarray
 import numpy as np
 import pytest
 
+from functools import partial
+
 
 WATER = System.from_str("O 0 0 0\nH 0 -1.4 1.1\nH 0 1.4 1.1", unit="Bohr")
 O2 = System.from_str("O 0 0 0\nO 0 0 2.26767", unit="Bohr").with_(spinmult=3)
@@ -139,20 +141,20 @@ def test_thc_scf(mol, method, grid, terms, energy):
 
 def test_thc_preserves_xc_grid(water_density):
     """Regression test for GridBox reuse when THC and DFT coexist"""
-    spec = functional("b3lyp")
+    xc = functional("b3lyp")
     den = 0.5 * water_density
     nao = den.shape[0]
 
-    def xc_energy(iw):
-        spec.setup_functionals(polarized=False)
-        exc, _ = iw.xc_fock(den, np.zeros((nao, nao)))
-        return exc
+    def xc_energy(factory):
+        with (
+            factory(WATER, "cc-pvdz", opts=OPTS) as iw,
+            xc(iw, polarized=False) as iw,
+        ):
+            exc, _ = iw.xc_fock(den, np.zeros((nao, nao)))
+            return exc
 
-    with use_integral(WATER, "cc-pvdz", dft=True, opts=OPTS, aux_basis=AUX) as iw:
-        exc_plain = xc_energy(iw)
-    use_thc = use_thc_integral(AUX, dft_grid(0))
-    with use_thc(WATER, "cc-pvdz", dft=True, opts=OPTS) as iw:
-        exc_thc = xc_energy(iw)
+    exc_plain = xc_energy(partial(use_integral, aux_basis=AUX))
+    exc_thc = xc_energy(use_thc_integral(AUX, dft_grid(0)))
     assert abs(exc_thc - exc_plain) < 1e-10
 
 

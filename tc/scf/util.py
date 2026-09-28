@@ -79,7 +79,7 @@ class TimedIntegralWrapper:
     method: SCFMethod
 
     def __attrs_post_init__(self):
-        r = _relavent_methods(self.method)
+        r = _relevant_methods(self.method, self.intw)
         for m, field_key, field_name in [
             (IntegralMethod.XC_FOCK, "t_xc", "XC"),
             (IntegralMethod.K_FOCK, "t_k", "K"),
@@ -130,12 +130,10 @@ class IntegralMethod(IntFlag):
     XC_FOCK = auto()
 
 
-def _relavent_methods(m: SCFMethod) -> IntegralMethod:
+def _relevant_methods(m: SCFMethod, intw: IntWrapper) -> IntegralMethod:
     r = IntegralMethod.J_FOCK
+    if intw.k_params:
+        r |= IntegralMethod.K_FOCK
     if is_dft(m):
         r |= IntegralMethod.XC_FOCK
-        if m.k_params:
-            r |= IntegralMethod.K_FOCK
-    else:
-        r |= IntegralMethod.K_FOCK
     return r

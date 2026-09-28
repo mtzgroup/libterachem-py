@@ -1,4 +1,4 @@
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntWrapper, IntegralContext, XCFunctional
 from terachem_util.system import System
 from terachem_util.typing import NDArrayf64, FockLike
 
@@ -55,34 +55,23 @@ class SCFMethod[FockT: FockLike, EffFockT: FockLike](
     closed_shell: ClassVar[bool]
 
 
-class FunctionalInitFn(Protocol):
-    def __call__(self, *, polarized: bool) -> None: ...
-
-
-@define
-class KParams:
-    fr: float = 0.0
-    lr: float = 0.0
-    omega: float = 0.0
-
-    def __bool__(self):
-        return self.fr > 0.0 or self.lr > 0.0
-
-
-@define(frozen=True)
-class DFTSpec:
-    setup_functionals: FunctionalInitFn
-    k_params: KParams
-
-
 class DFTLike(Protocol):
-    setup_functionals: FunctionalInitFn
-    k_params: KParams
-    with_xc: ClassVar[bool] = True
+    functional: XCFunctional
+
+    @property
+    def use_functional(self) -> IntegralContext: ...
 
 
-def is_dft(method: SCFMethod[Any, Any]) -> TypeGuard[DFTLike]:
-    return hasattr(method, "with_xc")
+class DFTMethod[FockT: FockLike, EffFockT: FockLike](
+    SCFMethod[FockT, EffFockT], DFTLike, Protocol
+):
+    pass
+
+
+def is_dft[FockT: FockLike, EffFockT: FockLike](
+    method: SCFMethod[FockT, EffFockT],
+) -> TypeGuard[DFTMethod[FockT, EffFockT]]:
+    return hasattr(method, "use_functional")
 
 
 class SCFContext[FT: FockLike, EFT: FockLike](NamedTuple):

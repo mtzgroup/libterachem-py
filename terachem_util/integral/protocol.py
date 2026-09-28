@@ -41,6 +41,18 @@ class IntOptions:
         return evolve(self, thre_spdp=min(self.thre_j, self.thre_k))
 
 
+@define(frozen=True)
+class KParams:
+    """Exact-exchange fractions, default to full HF exchange."""
+
+    fr: float = 1.0
+    lr: float = 0.0
+    omega: float = 0.0
+
+    def __bool__(self):
+        return self.fr > 0.0 or self.lr > 0.0
+
+
 class NNRepulsion(Protocol):
     def __call__(
         self, scale_full_range: float = 1.0, scale_long_range: float = 0.0
@@ -222,6 +234,8 @@ class IntWrapper(Protocol):
     def bi(self) -> BasisInfo: ...
     @property
     def aux_bi(self) -> BasisInfo | None: ...
+    @property
+    def k_params(self) -> KParams: ...
 
     nn_repulsion: NNRepulsion
     nn_repulsion_grad: NNRepulsionGrad
@@ -249,6 +263,7 @@ class Integrals:
     system: System
     bi: BasisInfo
     aux_bi: BasisInfo | None = None
+    k_params: KParams = field(factory=KParams, init=False)
     nn_repulsion: NNRepulsion = field(init=False)
     nn_repulsion_grad: NNRepulsionGrad = field(init=False)
     build_hcore: BuildHCore = field(init=False)
@@ -274,10 +289,15 @@ class IntegralFactory(Protocol):
         self,
         system: System,
         basis: str,
-        dft: bool = False,
         opts: IntOptions | None = None,
     ) -> AbstractContextManager[Integrals]: ...
 
 
 class IntegralContext(Protocol):
     def __call__(self, intw: Integrals) -> AbstractContextManager[Integrals]: ...
+
+
+class XCFunctional(Protocol):
+    def __call__(
+        self, intw: Integrals, *, polarized: bool
+    ) -> AbstractContextManager[Integrals]: ...

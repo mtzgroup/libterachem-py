@@ -1,7 +1,6 @@
 from .periodicbox import use_periodicbox
 from .intbox import use_intbox
 from .intbox_ecp import use_intbox_ecp
-from .dftbox import use_dft
 from .protocol import (
     Integrals,
     IntOptions,
@@ -22,7 +21,6 @@ from collections.abc import Iterator
 def use_integral(
     system: System,
     basis: str,
-    dft: bool = False,
     opts: IntOptions | None = None,
     *,
     aux_basis: str | None = None,
@@ -42,16 +40,14 @@ def use_integral(
             intw = stack.enter_context(use_intbox(intw))
             if bi.has_ecp:
                 intw = stack.enter_context(use_intbox_ecp(intw))
-        if dft:
-            intw = stack.enter_context(use_dft(intw))
         yield intw
 
 
 def chained(factory: IntegralFactory, *wrappers: IntegralContext) -> IntegralFactory:
     @contextmanager
-    def composed(system, basis, dft=False, opts=None):
+    def composed(system, basis, opts=None):
         with ExitStack() as stack:
-            intw = stack.enter_context(factory(system, basis, dft, opts))
+            intw = stack.enter_context(factory(system, basis, opts))
             for w in wrappers:
                 intw = stack.enter_context(w(intw))
             yield intw

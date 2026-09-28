@@ -11,17 +11,25 @@ from collections.abc import Iterator
 
 @contextmanager
 def use_dft(intw: Integrals) -> Iterator[Integrals]:
-    from terachem import gridbox, dftbox
-    from ..grid import setup_grid
+    from terachem import dftbox
 
-    system, bi, opts = intw.system, intw.bi, intw.opts
-    with use(gridbox, dftbox):
-        setup_grid(system, bi.shells_by_angmom, opts.grid_type, opts.w_thre)
-        xc = XCIntegralWrapper(opts, isinstance(system, PeriodicSystem))
+    with use_xc_grid(intw), use(dftbox):
+        xc = XCIntegralWrapper(intw.opts, isinstance(intw.system, PeriodicSystem))
         intw.xc_fock = xc.xc_fock
         intw.uxc_fock = xc.uxc_fock
         intw.xc_grad = xc.xc_grad
         intw.uxc_grad = xc.uxc_grad
+        yield intw
+
+
+@contextmanager
+def use_xc_grid(intw: Integrals) -> Iterator[Integrals]:
+    from terachem import gridbox
+    from ..grid import setup_grid
+
+    system, bi, opts = intw.system, intw.bi, intw.opts
+    with use(gridbox):
+        setup_grid(system, bi.shells_by_angmom, opts.grid_type, opts.w_thre)
         yield intw
 
 

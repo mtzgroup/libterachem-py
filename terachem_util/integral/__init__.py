@@ -1,6 +1,7 @@
+from .integral import use_integral, chained, k_fock_maybe_mo, k_grad_maybe_mo
+from .dftbox import use_dft
 from .intbox_df import use_df_integral
 from .thcfitbox import use_thc_integral
-from .integral import use_integral, chained, k_fock_maybe_mo, k_grad_maybe_mo
 from .protocol import (
     IntWrapper,
     Integrals,
@@ -8,13 +9,18 @@ from .protocol import (
     IntegralFactory,
     IntegralContext,
     JKTerms,
+    KParams,
+    XCFunctional,
 )
 
 __all__ = [
     "use_integral",
+    "use_dft",
     "use_df_integral",
     "use_thc_integral",
     "JKTerms",
+    "KParams",
+    "XCFunctional",
     "IntWrapper",
     "Integrals",
     "IntOptions",

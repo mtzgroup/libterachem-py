@@ -1,4 +1,4 @@
-from .protocol import SCFMethod, is_dft, SCFResult, KParams
+from .protocol import SCFMethod, is_dft, SCFResult
 from .hf import RHFConverter, UHFConverter, ROHFConverter
 from .hook import HookRegistry
 from terachem_util.integral import IntWrapper, k_grad_maybe_mo
@@ -55,8 +55,7 @@ def _gradient_closed_shell(
     intw.hcore_grad(den, grad, ptgrad)
     grad += ptgrad
     intw.j_grad(den, den, grad)
-    k = get_k_params(method)
-    if k:
+    if k := intw.k_params:
         k_grad_maybe_mo(intw, den, orbitals, grad, -0.5 * k.fr, -0.5 * k.lr, k.omega)
     if is_dft(method):
         intw.xc_grad(den * 0.5, grad)
@@ -78,19 +77,12 @@ def _gradient_open_shell(
     intw.hcore_grad(d_total, grad, ptgrad)
     grad += ptgrad
     intw.j_grad(d_total, d_total, grad)
-    k = get_k_params(method)
-    if k:
+    if k := intw.k_params:
         fr, lr = -0.25 * k.fr, -0.25 * k.lr
         k_grad_maybe_mo(intw, da * 2, ga * np.sqrt(2.0), grad, fr, lr, k.omega)
         k_grad_maybe_mo(intw, db * 2, gb * np.sqrt(2.0), grad, fr, lr, k.omega)
     if is_dft(method):
         intw.uxc_grad(da, db, grad)
-
-
-def get_k_params(method: SCFMethod[Any, Any]) -> KParams:
-    if is_dft(method):
-        return method.k_params
-    return KParams(1.0, 0.0, 0.0)
 
 
 @singledispatch

@@ -1,5 +1,4 @@
-from .dftbox import use_dft
-from .integral import use_integral
+from .integral import use_integral, chained
 from .protocol import (
     Integrals,
     IntegralContext,
@@ -11,7 +10,8 @@ from ..typing import NDArrayf64
 
 from attrs import define
 
-from contextlib import contextmanager, ExitStack
+from contextlib import contextmanager
+from functools import partial
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
@@ -27,22 +27,10 @@ def use_thc_integral(
     params: "THCFitBoxParams | None" = None,
 ) -> IntegralFactory:
     """`use_integral` with THC-fitted J/K."""
-    use_thc = use_thcfitbox_for(grid, terms, params)
-
-    @contextmanager
-    def factory(system, basis, dft=False, opts=None):
-        with ExitStack() as stack:
-            # THC and DFT share gridbox's single process-global grid, so the
-            # fit runs before `use_dft` sets the XC grid.
-            intw = stack.enter_context(
-                use_integral(system, basis, False, opts, aux_basis=aux_basis)
-            )
-            intw = stack.enter_context(use_thc(intw))
-            if dft:
-                intw = stack.enter_context(use_dft(intw))
-            yield intw
-
-    return factory
+    return chained(
+        partial(use_integral, aux_basis=aux_basis),
+        use_thcfitbox_for(grid, terms, params),
+    )
 
 
 def use_thcfitbox_for(

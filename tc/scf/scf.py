@@ -13,7 +13,13 @@ from .session import SCFSession
 from .incremental import IncrementalJKIntegralWrapper, has_diffuse_functions
 from .util import Tabulator, TimedIntegralWrapper
 from terachem_util.system import System
-from terachem_util.integral import IntWrapper, IntOptions, IntegralFactory, use_integral
+from terachem_util.integral import (
+    IntWrapper,
+    IntOptions,
+    IntegralFactory,
+    use_integral,
+    chained,
+)
 from terachem_util.linalg import gram
 from terachem_util.typing import FockLike
 
@@ -65,9 +71,9 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         guess = guess_ref.value
         if isinstance(self.guess_fn, GuessFn):
             guess = self.guess_fn.guess(self.mol, self.basis, self.method)
-        with self.integral_factory(
-            self.mol, self.basis, dft=is_dft(self.method), opts=self.intopts
-        ) as self.intw:
+        xc = [self.method.use_functional] if is_dft(self.method) else []
+        factory = chained(self.integral_factory, *xc)
+        with factory(self.mol, self.basis, opts=self.intopts) as self.intw:
             yield SCFSession(
                 self.mol, self.method, self.intw, self._hooks, lambda: self._run(guess)
             )
