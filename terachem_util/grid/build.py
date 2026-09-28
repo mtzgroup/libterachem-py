@@ -1,5 +1,6 @@
 """Molecular grid types and builders (DFT and THC)."""
 
+from .quadrature import compute_min_exps
 from ..basis import Shells
 from ..data import atomic_radius, atomic_row
 from ..system import System
@@ -10,8 +11,6 @@ from terachem import gridbox
 
 import numpy as np
 from attrs import frozen
-
-from itertools import chain
 
 
 @frozen
@@ -26,18 +25,6 @@ class MolecularGrid:
     atom_xyz: NDArrayf64
     atom_radius: NDArrayf64
     becke_weights: NDArrayf64
-
-
-def _compute_min_exps(
-    natoms: int,
-    shells_by_angmom: Shells,
-) -> NDArrayf64:
-    min_exps = np.full(natoms, np.inf, dtype=np.float64)
-    for atom_idx, alpha, _ in chain.from_iterable(shells_by_angmom):
-        min_exps[atom_idx] = min(min_exps[atom_idx], np.min(alpha))
-    if not np.all(np.isfinite(min_exps)):
-        raise RuntimeError("Failed to build per-atom minimum exponents from AO shells")
-    return min_exps
 
 
 def _collect_grid_points(
@@ -63,7 +50,7 @@ def build_dft_grid(
     atom_xyz = np.asarray(mol.geometry, dtype=np.float64)
     atom_radius = np.asarray(atomic_radius[mol.atm_names], dtype=np.float64) / Bohr
     rows = np.asarray(atomic_row[mol.atm_names], dtype=np.int32)
-    min_exps = _compute_min_exps(natoms, shells_by_angmom)
+    min_exps = compute_min_exps(natoms, shells_by_angmom)
 
     n_points = gridbox.generate_molecular_grid_points(
         natoms,
