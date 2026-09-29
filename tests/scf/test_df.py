@@ -3,7 +3,7 @@ from tc.scf.hf import rhf, uhf, rohf
 from tc.scf.dft import rks, uks, functional
 from tc.scf.converger import DIIS
 from terachem_util.system import System
-from terachem_util.integral import IntOptions, use_df_integral, chained
+from terachem_util.integral import IntOptions, use_df_integral_for, chained
 
 from attrs import evolve
 
@@ -16,7 +16,7 @@ from contextlib import contextmanager
 WATER = System.from_str("O 0 0 0\nH 0 -1.4 1.1\nH 0 1.4 1.1", unit="Bohr")
 O2 = System.from_str("O 0 0 0\nO 0 0 2.26767", unit="Bohr").with_(spinmult=3)
 H2 = System.from_str("H 0 0 0\nH 0 0 1.4", unit="Bohr")
-DF = use_df_integral("cc-pvdz-rifit")
+DF = use_df_integral_for("cc-pvdz-rifit")
 
 # fmt: off
 # References: PySCF 2.14 (cart=True, cc-pvdz/cc-pvdz-ri, conv_tol=1e-12, Bohr),
@@ -30,7 +30,7 @@ REFERENCE_CASES = dict(
          [0, -0.005336332891, -0.002041806188]],
     ),
     water_rij=(
-        WATER, rhf, use_df_integral("cc-pvdz-rifit", "j"),
+        WATER, rhf, use_df_integral_for("cc-pvdz-rifit", "j"),
         -76.02955406130455,
         [[0, 0, 0.004138818220],
          [0, 0.005363053518, -0.002069409110],
@@ -55,7 +55,7 @@ def test_df_reference(mol, method, factory, energy, gradient):
         mol,
         "cc-pvdz",
         method(),
-        integral_factory=factory,
+        integral_base=factory,
         intopts=IntOptions(thre_all=1e-14).double(),
         converger=DIIS(conv_thre=1e-9),
     )
@@ -71,7 +71,7 @@ def test_df_range_separated():
         mol,
         "cc-pvdz",
         uks(functional("camb3lyp")),
-        integral_factory=DF,
+        integral_base=DF,
         intopts=IntOptions(thre_all=1e-14, grid_type=4).double(),
         converger=DIIS(conv_thre=1e-7),
     )
@@ -207,7 +207,7 @@ def test_df_scf_k_mo_matches_k(mol, method):
             mol,
             "cc-pvdz",
             method(),
-            integral_factory=factory,
+            integral_base=factory,
             intopts=IntOptions(thre_all=1e-14).double(),
             converger=DIIS(conv_thre=1e-7),
             timing=True,
@@ -223,8 +223,7 @@ def test_df_scf_k_mo_matches_k(mol, method):
 
 @contextmanager
 def without_mo_k(intw):
-    intw.k_fock_mo = intw.k_grad_mo = None
-    yield intw
+    yield evolve(intw, k_fock_mo=None, k_grad_mo=None)
 
 
 def spy_mo(name, calls):
@@ -236,7 +235,6 @@ def spy_mo(name, calls):
             calls.append(orbitals.shape[1])
             inner(orbitals, *args)
 
-        setattr(intw, name, mo)
-        yield intw
+        yield evolve(intw, **{name: mo})
 
     return spy

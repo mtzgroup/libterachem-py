@@ -4,8 +4,8 @@ from .intbox_ecp import use_intbox_ecp
 from .protocol import (
     Integrals,
     IntOptions,
-    IntegralFactory,
-    IntegralContext,
+    IntegralBase,
+    IntegralLayer,
     IntWrapper,
 )
 from ..context import ensure_gpubox
@@ -43,16 +43,21 @@ def use_integral(
         yield intw
 
 
-def chained(factory: IntegralFactory, *wrappers: IntegralContext) -> IntegralFactory:
+def chained(base: IntegralBase, *layers: IntegralLayer) -> IntegralBase:
     @contextmanager
     def composed(system, basis, opts=None):
-        with ExitStack() as stack:
-            intw = stack.enter_context(factory(system, basis, opts))
-            for w in wrappers:
-                intw = stack.enter_context(w(intw))
+        with base(system, basis, opts) as intw, stack_layers(intw, *layers) as intw:
             yield intw
 
     return composed
+
+
+@contextmanager
+def stack_layers(intw: Integrals, *layers: IntegralLayer) -> Iterator[Integrals]:
+    with ExitStack() as stack:
+        for layer in layers:
+            intw = stack.enter_context(layer(intw))
+        yield intw
 
 
 def k_fock_maybe_mo(

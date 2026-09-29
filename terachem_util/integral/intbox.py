@@ -6,7 +6,7 @@ from ..linalg import canonical_orthogonalize
 from ..classical import nn_repulsion, nn_repulsion_grad
 from ..typing import NDArrayf64, NDArrayInt
 
-from attrs import define
+from attrs import define, evolve
 import numpy as np
 
 from contextlib import contextmanager, ExitStack
@@ -26,23 +26,25 @@ def use_intbox(intw: Integrals) -> Iterator[Integrals]:
             stack.callback(intbox.clear_auxiliary, True)
             initialize_auxbasis_shells(intbox, intw.aux_bi.shells_by_angmom)
         intbox.update_coors(opts.pq_thre, system.geometry)
-        _load_intbox_methods(intw, IntegralWrapper(opts, system, bi))
-        yield intw
+        yield _load_intbox_methods(intw, IntegralWrapper(opts, system, bi))
 
 
-def _load_intbox_methods(intw: Integrals, w) -> None:
-    intw.nn_repulsion = w.nn_repulsion
-    intw.nn_repulsion_grad = w.nn_repulsion_grad
-    intw.build_hcore = w.build_hcore
-    intw.onee_v = w.onee_v
-    intw.hcore_grad = w.hcore_grad
-    intw.onee_v_grad = w.onee_v_grad
-    intw.compute_overlap = w.compute_overlap
-    intw.overlap_grad = w.overlap_grad
-    intw.j_fock = w.j_fock
-    intw.j_grad = w.j_grad
-    intw.k_fock = w.k_fock
-    intw.k_grad = w.k_grad
+def _load_intbox_methods(intw: Integrals, w) -> Integrals:
+    return evolve(
+        intw,
+        nn_repulsion=w.nn_repulsion,
+        nn_repulsion_grad=w.nn_repulsion_grad,
+        build_hcore=w.build_hcore,
+        onee_v=w.onee_v,
+        hcore_grad=w.hcore_grad,
+        onee_v_grad=w.onee_v_grad,
+        compute_overlap=w.compute_overlap,
+        overlap_grad=w.overlap_grad,
+        j_fock=w.j_fock,
+        j_grad=w.j_grad,
+        k_fock=w.k_fock,
+        k_grad=w.k_grad,
+    )
 
 
 @define(slots=False)

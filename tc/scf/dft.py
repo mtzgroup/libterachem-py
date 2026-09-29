@@ -16,7 +16,7 @@ from terachem_util.integral.dftbox import use_dft
 from terachem_util.typing import NDArrayf64, NDArrayf64pair
 
 import numpy as np
-from attrs import define, field
+from attrs import define, evolve, field
 
 import logging
 from contextlib import contextmanager, AbstractContextManager
@@ -170,10 +170,9 @@ def functional(name: str) -> XCFunctional:
 
     @contextmanager
     def _use_xc(intw: Integrals, *, polarized: bool) -> Iterator[Integrals]:
-        with use_dft(intw):
+        with use_dft(intw) as intw_dft:
             setup_functionals_builtin(*fxnls)
-            intw.k_params = k
-            yield intw
+            yield evolve(intw_dft, k_params=k)
 
     return _use_xc
 
@@ -211,9 +210,8 @@ def functional_libxc(name: str) -> XCFunctional:
 
     @contextmanager
     def _use_xc(intw: Integrals, *, polarized: bool) -> Iterator[Integrals]:
-        with use_dft(intw):
+        with use_dft(intw) as intw_dft:
             setup_functionals_libxc(*fxnls, polarized=polarized, contains_mgga=mgga)
-            intw.k_params = k
-            yield intw
+            yield evolve(intw_dft, k_params=k)
 
     return _use_xc

@@ -1,14 +1,14 @@
 from terachem_util.integral import IntWrapper
 from .protocol import SCFMethod, is_dft
 
-from attrs import define, Factory
+from attrs import define, Factory, evolve
 
 import re
 from timeit import default_timer as timer
 from contextlib import contextmanager, AbstractContextManager
 from enum import IntFlag, auto
 from collections.abc import Callable, Iterator
-from typing import Any, cast
+from typing import Any
 
 
 RE_FMT_WIDTH = re.compile(r"^\{:(\d+)")
@@ -72,56 +72,38 @@ def timeblock(callback: Callable[[float], Any]) -> Iterator[None]:
         callback(end - start)
 
 
-@define
-class TimedIntegralWrapper:
-    intw: IntWrapper
-    tab: Tabulator
-    method: SCFMethod
+def timed_integrals(intw: IntWrapper, tab: Tabulator, method: SCFMethod) -> IntWrapper:
+    r = _relevant_methods(method, intw)
+    for m, field_key, field_name in [
+        (IntegralMethod.XC_FOCK, "t_xc", "XC"),
+        (IntegralMethod.K_FOCK, "t_k", "K"),
+        (IntegralMethod.J_FOCK, "t_j", "J"),
+    ]:
+        if m & r:
+            tab.add_field(after="t", **{field_key: (field_name, "{:5.2f}")})
 
-    def __attrs_post_init__(self):
-        r = _relevant_methods(self.method, self.intw)
-        for m, field_key, field_name in [
-            (IntegralMethod.XC_FOCK, "t_xc", "XC"),
-            (IntegralMethod.K_FOCK, "t_k", "K"),
-            (IntegralMethod.J_FOCK, "t_j", "J"),
-        ]:
-            if m & r:
-                self.tab.add_field(after="t", **{field_key: (field_name, "{:5.2f}")})
-
-    def j_fock(self, *args, **kwargs):
-        return self._wrap(lambda: self.intw.j_fock(*args, **kwargs), "t_j")
-
-    def k_fock(self, *args, **kwargs):
-        return self._wrap(lambda: self.intw.k_fock(*args, **kwargs), "t_k")
-
-    @property
-    def k_fock_mo(self):
-        inner = self.intw.k_fock_mo
-        if inner is None:
-            return None
-        return lambda *a, **k: self._wrap(lambda: inner(*a, **k), "t_k")
-
-    def xc_fock(self, *args, **kwargs):
-        return self._wrap(lambda: self.intw.xc_fock(*args, **kwargs), "t_xc")
-
-    def uxc_fock(self, *args, **kwargs):
-        return self._wrap(lambda: self.intw.uxc_fock(*args, **kwargs), "t_xc")
-
-    def _wrap(self, fn: Callable, field_key: str):
+    def timed(fn: Callable, field_key: str) -> Callable:
         def _timer_callback(t: float):
-            if field_key in self.tab.values:  # multiple calls in one cycle
-                self.tab.values[field_key] += t
+            if field_key in tab.values:  # multiple calls in one cycle
+                tab.values[field_key] += t
             else:
-                self.tab.add_value(**{field_key: t})
+                tab.add_value(**{field_key: t})
 
-        with timeblock(_timer_callback):
-            return fn()
+        def wrapped(*args, **kwargs):
+            with timeblock(_timer_callback):
+                return fn(*args, **kwargs)
 
-    def __getattr__(self, name: str):
-        return getattr(self.intw, name)
+        return wrapped
 
-    def cast(self) -> IntWrapper:
-        return cast(IntWrapper, self)
+    k_fock_mo = intw.k_fock_mo
+    return evolve(
+        intw,
+        j_fock=timed(intw.j_fock, "t_j"),
+        k_fock=timed(intw.k_fock, "t_k"),
+        k_fock_mo=None if k_fock_mo is None else timed(k_fock_mo, "t_k"),
+        xc_fock=timed(intw.xc_fock, "t_xc"),
+        uxc_fock=timed(intw.uxc_fock, "t_xc"),
+    )
 
 
 class IntegralMethod(IntFlag):

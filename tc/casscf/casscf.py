@@ -17,7 +17,7 @@ from .protocol import (
 )
 from tc.scf.session import SCFSession
 from tc.scf.util import Tabulator
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntWrapper, IntegralLayer, stack_layers
 from terachem_util.typing import NDArrayf64
 
 from attrs import define, Factory, field, evolve
@@ -42,6 +42,7 @@ class CASSCF:
     method: CISolver
     converger: CASSCFConverger = Factory(TwoStep)
     guess_fn: OrbitalGuessFn = scf_orbitals
+    integral_layers: list[IntegralLayer] = Factory(list)
     max_macro_iter: int = 50
     _hooks: HookRegistry = field(init=False, factory=HookRegistry)
 
@@ -58,7 +59,7 @@ class CASSCF:
         self, scf_session: SCFSession[Any, NDArrayf64]
     ) -> Iterator[CASSCFSession]:
         pre = scf_session.prescf_data
-        mol, intw = scf_session.mol, scf_session.intw
+        mol = scf_session.mol
         assert scf_session.method.restricted, (
             "CASSCF supports restricted SCF references only"
         )
@@ -71,16 +72,17 @@ class CASSCF:
             mo=mo,
         )
         active_space_info = pack_active_space_info(mo, mol)
-        session = CASSCFSession(
-            mol,
-            self.method,
-            intw,
-            pre_data,
-            lambda: self._run_macro_loop(intw, pre_data, runtime),
-        )
-
-        with self.method.use(active_space_info, mo):
-            yield session
+        with (
+            stack_layers(scf_session.intw, *self.integral_layers) as intw,
+            self.method.use(active_space_info, mo),
+        ):
+            yield CASSCFSession(
+                mol,
+                self.method,
+                intw,
+                pre_data,
+                lambda: self._run_macro_loop(intw, pre_data, runtime),
+            )
 
     def prepare_initial_orbitals(
         self,

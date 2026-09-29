@@ -3,7 +3,7 @@ from ..system import System
 from ..basis import BasisInfo
 from ..typing import NDArrayf64
 
-from attrs import define, field, Factory, evolve
+from attrs import define, frozen, Factory, evolve
 
 from contextlib import AbstractContextManager
 from typing import Literal, Protocol, Self
@@ -224,70 +224,48 @@ class UXCGrad(Protocol):
     ) -> None: ...
 
 
-class IntWrapper(Protocol):
-    """Unified interface for integral backends."""
+@frozen
+class _Unsupported:
+    name: str
 
-    @property
-    def opts(self) -> IntOptions: ...
-    @property
-    def system(self) -> System: ...
-    @property
-    def bi(self) -> BasisInfo: ...
-    @property
-    def aux_bi(self) -> BasisInfo | None: ...
-    @property
-    def k_params(self) -> KParams: ...
-
-    nn_repulsion: NNRepulsion
-    nn_repulsion_grad: NNRepulsionGrad
-    build_hcore: BuildHCore
-    onee_v: OneeV
-    hcore_grad: HCoreGrad
-    onee_v_grad: OneeVGrad
-    compute_overlap: ComputeOverlap
-    overlap_grad: OverlapGrad
-    j_fock: JFock
-    j_grad: JGrad
-    k_fock: KFock
-    k_fock_mo: KFockMO | None
-    k_grad: KGrad
-    k_grad_mo: KGradMO | None
-    xc_fock: XCFock
-    uxc_fock: UXCFock
-    xc_grad: XCGrad
-    uxc_grad: UXCGrad
-    grid: GridIntegrator | None
+    def __call__(self, *args, **kwargs):
+        raise NotImplementedError(
+            f"{self.name} is not supported by this integral backend"
+        )
 
 
-@define(slots=False)
+@define(frozen=True, eq=False)
 class Integrals:
     opts: IntOptions
     system: System
     bi: BasisInfo
     aux_bi: BasisInfo | None = None
-    k_params: KParams = field(factory=KParams, init=False)
-    nn_repulsion: NNRepulsion = field(init=False)
-    nn_repulsion_grad: NNRepulsionGrad = field(init=False)
-    build_hcore: BuildHCore = field(init=False)
-    onee_v: OneeV = field(init=False)
-    hcore_grad: HCoreGrad = field(init=False)
-    onee_v_grad: OneeVGrad = field(init=False)
-    compute_overlap: ComputeOverlap = field(init=False)
-    overlap_grad: OverlapGrad = field(init=False)
-    j_fock: JFock = field(init=False)
-    j_grad: JGrad = field(init=False)
-    k_fock: KFock = field(init=False)
-    k_fock_mo: KFockMO | None = field(default=None, init=False)
-    k_grad: KGrad = field(init=False)
-    k_grad_mo: KGradMO | None = field(default=None, init=False)
-    xc_fock: XCFock = field(init=False)
-    uxc_fock: UXCFock = field(init=False)
-    xc_grad: XCGrad = field(init=False)
-    uxc_grad: UXCGrad = field(init=False)
-    grid: GridIntegrator | None = field(default=None, init=False)
+    k_params: KParams = Factory(KParams)
+    nn_repulsion: NNRepulsion = _Unsupported("nn_repulsion")
+    nn_repulsion_grad: NNRepulsionGrad = _Unsupported("nn_repulsion_grad")
+    build_hcore: BuildHCore = _Unsupported("build_hcore")
+    onee_v: OneeV = _Unsupported("onee_v")
+    hcore_grad: HCoreGrad = _Unsupported("hcore_grad")
+    onee_v_grad: OneeVGrad = _Unsupported("onee_v_grad")
+    compute_overlap: ComputeOverlap = _Unsupported("compute_overlap")
+    overlap_grad: OverlapGrad = _Unsupported("overlap_grad")
+    j_fock: JFock = _Unsupported("j_fock")
+    j_grad: JGrad = _Unsupported("j_grad")
+    k_fock: KFock = _Unsupported("k_fock")
+    k_fock_mo: KFockMO | None = None
+    k_grad: KGrad = _Unsupported("k_grad")
+    k_grad_mo: KGradMO | None = None
+    xc_fock: XCFock = _Unsupported("xc_fock")
+    uxc_fock: UXCFock = _Unsupported("uxc_fock")
+    xc_grad: XCGrad = _Unsupported("xc_grad")
+    uxc_grad: UXCGrad = _Unsupported("uxc_grad")
+    grid: GridIntegrator | None = None
 
 
-class IntegralFactory(Protocol):
+type IntWrapper = Integrals
+
+
+class IntegralBase(Protocol):
     def __call__(
         self,
         system: System,
@@ -296,7 +274,7 @@ class IntegralFactory(Protocol):
     ) -> AbstractContextManager[Integrals]: ...
 
 
-class IntegralContext(Protocol):
+class IntegralLayer(Protocol):
     def __call__(self, intw: Integrals) -> AbstractContextManager[Integrals]: ...
 
 

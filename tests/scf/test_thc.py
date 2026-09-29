@@ -5,8 +5,8 @@ from tc.scf.converger import DIIS
 from terachem_util.integral import (
     IntOptions,
     use_integral,
-    use_df_integral,
-    use_thc_integral,
+    use_df_integral_for,
+    use_thc_integral_for,
 )
 from terachem_util.integral.thcfitbox import THCIntegralWrapper
 from terachem_util.thc import fit_thc, thcfit_default_params, dft_grid, rdvr_grid
@@ -55,7 +55,7 @@ def _einsum_jk(x, z, den):
 def _df_jk(mol, den):
     nao = den.shape[0]
     j, k = np.zeros((nao, nao)), np.zeros((nao, nao))
-    with use_df_integral(AUX)(mol, "cc-pvdz", opts=OPTS) as iw:
+    with use_df_integral_for(AUX)(mol, "cc-pvdz", opts=OPTS) as iw:
         iw.j_fock(den, j, 1.0)
         iw.k_fock(den, k, 1.0)
     return j, k
@@ -126,12 +126,12 @@ SCF_CASES = dict(
     "mol,method,grid,terms,energy", SCF_CASES.values(), ids=SCF_CASES.keys()
 )
 def test_thc_scf(mol, method, grid, terms, energy):
-    fac = use_thc_integral(AUX, grid, terms=terms)
+    fac = use_thc_integral_for(AUX, grid, terms=terms)
     r = SCF(
         mol,
         "cc-pvdz",
         method(),
-        integral_factory=fac,
+        integral_base=fac,
         intopts=OPTS,
         converger=DIIS(conv_thre=1e-9),
     ).run()
@@ -154,7 +154,7 @@ def test_thc_preserves_xc_grid(water_density):
             return exc
 
     exc_plain = xc_energy(partial(use_integral, aux_basis=AUX))
-    exc_thc = xc_energy(use_thc_integral(AUX, dft_grid(0)))
+    exc_thc = xc_energy(use_thc_integral_for(AUX, dft_grid(0)))
     assert abs(exc_thc - exc_plain) < 1e-10
 
 

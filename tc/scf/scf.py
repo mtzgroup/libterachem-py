@@ -10,13 +10,14 @@ from .protocol import (
 from .hook import HookRegistry, Ref
 from .converger import SCFConverger, DIIS
 from .session import SCFSession
-from .incremental import IncrementalJKIntegralWrapper, has_diffuse_functions
-from .util import Tabulator, TimedIntegralWrapper
+from .incremental import incremental_jk, has_diffuse_functions
+from .util import Tabulator, timed_integrals
 from terachem_util.system import System
 from terachem_util.integral import (
     IntWrapper,
     IntOptions,
-    IntegralFactory,
+    IntegralBase,
+    IntegralLayer,
     use_integral,
     chained,
 )
@@ -46,7 +47,8 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         lambda self: default_guess(self.mol), takes_self=True
     )
     intopts: IntOptions = Factory(IntOptions)
-    integral_factory: IntegralFactory = use_integral
+    integral_base: IntegralBase = use_integral
+    integral_layers: list[IntegralLayer] = Factory(list)
     max_iter: int = 100
     incremental: bool | None = None
     timing: bool = False
@@ -72,8 +74,8 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         if isinstance(self.guess_fn, GuessFn):
             guess = self.guess_fn.guess(self.mol, self.basis, self.method)
         xc = [self.method.use_functional] if is_dft(self.method) else []
-        factory = chained(self.integral_factory, *xc)
-        with factory(self.mol, self.basis, opts=self.intopts) as self.intw:
+        base = chained(self.integral_base, *self.integral_layers, *xc)
+        with base(self.mol, self.basis, opts=self.intopts) as self.intw:
             yield SCFSession(
                 self.mol, self.method, self.intw, self._hooks, lambda: self._run(guess)
             )
@@ -93,9 +95,9 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         if self.incremental or (
             self.incremental is None and not has_diffuse_functions(intw.bi)
         ):
-            intw = IncrementalJKIntegralWrapper(intw).cast()
+            intw = incremental_jk(intw)
         if self.timing:
-            intw = TimedIntegralWrapper(intw, tab, self.method).cast()
+            intw = timed_integrals(intw, tab, self.method)
 
         e_nuc = intw.nn_repulsion()
         hcore = intw.build_hcore()

@@ -30,8 +30,7 @@ def use_periodicbox(intw: Integrals) -> Iterator[Integrals]:
             system.cell, bi.shells_by_angmom, omega=opts.omega
         )
         periodicbox.update_coors(opts.pq_thre, system.geometry, periodic_params)
-        _load_intbox_methods(intw, PeriodicIntegralWrapper(opts, system, bi))
-        yield intw
+        yield _load_intbox_methods(intw, PeriodicIntegralWrapper(opts, system, bi))
 
 
 @define(slots=False)

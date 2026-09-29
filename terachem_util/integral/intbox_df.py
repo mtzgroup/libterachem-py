@@ -3,14 +3,14 @@ from .integral import use_integral, chained
 from .protocol import (
     Integrals,
     IntOptions,
-    IntegralContext,
-    IntegralFactory,
+    IntegralBase,
+    IntegralLayer,
     JKTerms,
 )
 from ..context import require_single_gpu
 from ..typing import NDArrayf64
 
-from attrs import define, field
+from attrs import define, evolve, field
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -28,36 +28,39 @@ class DFMode(IntEnum):
     RAW_3C = 4
 
 
-def use_df_integral(
+def use_df_integral_for(
     aux_basis: str, terms: JKTerms = "jk", metric_thre: float = 1e-7
-) -> IntegralFactory:
+) -> IntegralBase:
     """`use_integral` with density-fitted J/K."""
     return chained(
         partial(use_integral, aux_basis=aux_basis),
-        use_intbox_df_for(terms, metric_thre),
+        use_df_for(terms, metric_thre),
     )
 
 
-def use_intbox_df_for(
-    terms: JKTerms = "jk", metric_thre: float = 1e-7
-) -> IntegralContext:
+def use_df_for(terms: JKTerms = "jk", metric_thre: float = 1e-7) -> IntegralLayer:
     assert terms in ("j", "k", "jk"), f"Invalid DF terms: {terms}"
 
     @contextmanager
-    def use_intbox_df(intw: Integrals) -> Iterator[Integrals]:
+    def use_df(intw: Integrals) -> Iterator[Integrals]:
         assert intw.aux_bi is not None, (
             "density fitting requires an auxiliary basis; "
-            "use use_df_integral or pass aux_basis to use_integral"
+            "use use_df_integral_for or pass aux_basis to use_integral"
         )
         w = DFIntegralWrapper(intw.opts, metric_thre)
         if "j" in terms:
-            intw.j_fock, intw.j_grad = w.j_fock, w.j_grad
+            intw = evolve(intw, j_fock=w.j_fock, j_grad=w.j_grad)
         if "k" in terms:
-            intw.k_fock, intw.k_fock_mo = w.k_fock, w.k_fock_mo
-            intw.k_grad, intw.k_grad_mo = w.k_grad, w.k_grad_mo
+            intw = evolve(
+                intw,
+                k_fock=w.k_fock,
+                k_fock_mo=w.k_fock_mo,
+                k_grad=w.k_grad,
+                k_grad_mo=w.k_grad_mo,
+            )
         yield intw
 
-    return use_intbox_df
+    return use_df
 
 
 @define(slots=False)

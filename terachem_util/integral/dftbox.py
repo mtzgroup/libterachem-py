@@ -3,7 +3,7 @@ from ..context import use
 from ..system import PeriodicSystem
 from ..typing import NDArrayf64
 
-from attrs import define
+from attrs import define, evolve
 
 from contextlib import contextmanager
 from collections.abc import Iterator
@@ -13,13 +13,15 @@ from collections.abc import Iterator
 def use_dft(intw: Integrals) -> Iterator[Integrals]:
     from terachem import dftbox
 
-    with use_xc_grid(intw), use(dftbox):
+    with use_xc_grid(intw) as intw_grid, use(dftbox):
         xc = XCIntegralWrapper(intw.opts, isinstance(intw.system, PeriodicSystem))
-        intw.xc_fock = xc.xc_fock
-        intw.uxc_fock = xc.uxc_fock
-        intw.xc_grad = xc.xc_grad
-        intw.uxc_grad = xc.uxc_grad
-        yield intw
+        yield evolve(
+            intw_grid,
+            xc_fock=xc.xc_fock,
+            uxc_fock=xc.uxc_fock,
+            xc_grad=xc.xc_grad,
+            uxc_grad=xc.uxc_grad,
+        )
 
 
 @contextmanager
@@ -29,8 +31,7 @@ def use_xc_grid(intw: Integrals) -> Iterator[Integrals]:
 
     system, bi, opts = intw.system, intw.bi, intw.opts
     with use(gridbox):
-        intw.grid = setup_grid(system, bi.shells_by_angmom, opts)
-        yield intw
+        yield evolve(intw, grid=setup_grid(system, bi.shells_by_angmom, opts))
 
 
 @define(slots=False)

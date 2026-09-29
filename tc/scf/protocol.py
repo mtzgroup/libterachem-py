@@ -1,4 +1,4 @@
-from terachem_util.integral import IntWrapper, IntegralContext, XCFunctional
+from terachem_util.integral import IntWrapper, IntegralLayer, XCFunctional
 from terachem_util.system import System
 from terachem_util.typing import NDArrayf64, FockLike
 
@@ -59,7 +59,7 @@ class DFTLike(Protocol):
     functional: XCFunctional
 
     @property
-    def use_functional(self) -> IntegralContext: ...
+    def use_functional(self) -> IntegralLayer: ...
 
 
 class DFTMethod[FockT: FockLike, EffFockT: FockLike](

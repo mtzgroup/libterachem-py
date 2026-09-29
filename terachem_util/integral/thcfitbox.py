@@ -1,14 +1,14 @@
 from .integral import use_integral, chained
 from .protocol import (
     Integrals,
-    IntegralContext,
-    IntegralFactory,
+    IntegralBase,
+    IntegralLayer,
     JKTerms,
 )
 from ..linalg import asarray, asnumpy
 from ..typing import NDArrayf64
 
-from attrs import define
+from attrs import define, evolve
 
 from contextlib import contextmanager
 from functools import partial
@@ -20,32 +20,32 @@ if TYPE_CHECKING:
     from terachem.types.thcfitbox import THCFitBoxParams
 
 
-def use_thc_integral(
+def use_thc_integral_for(
     aux_basis: str,
     grid: "GridBuilder",
     terms: JKTerms = "jk",
     params: "THCFitBoxParams | None" = None,
-) -> IntegralFactory:
+) -> IntegralBase:
     """`use_integral` with THC-fitted J/K."""
     return chained(
         partial(use_integral, aux_basis=aux_basis),
-        use_thcfitbox_for(grid, terms, params),
+        use_thc_for(grid, terms, params),
     )
 
 
-def use_thcfitbox_for(
+def use_thc_for(
     grid: "GridBuilder",
     terms: JKTerms = "jk",
     params: "THCFitBoxParams | None" = None,
-) -> IntegralContext:
+) -> IntegralLayer:
     assert terms in ("j", "k", "jk"), f"Invalid THC terms: {terms}"
 
     @contextmanager
-    def use_thcfitbox(intw: Integrals) -> Iterator[Integrals]:
+    def use_thc(intw: Integrals) -> Iterator[Integrals]:
         from ..thc import fit_thc, thcfit_default_params
 
         assert intw.aux_bi is not None, (
-            "THC requires an auxiliary basis; use use_thc_integral"
+            "THC requires an auxiliary basis; use use_thc_integral_for"
         )
         x, z = fit_thc(
             intw.system,
@@ -56,12 +56,12 @@ def use_thcfitbox_for(
         )
         w = THCIntegralWrapper(asarray(x), asarray(z))
         if "j" in terms:
-            intw.j_fock = w.j_fock
+            intw = evolve(intw, j_fock=w.j_fock)
         if "k" in terms:
-            intw.k_fock, intw.k_fock_mo = w.k_fock, w.k_fock_mo
+            intw = evolve(intw, k_fock=w.k_fock, k_fock_mo=w.k_fock_mo)
         yield intw
 
-    return use_thcfitbox
+    return use_thc
 
 
 @define(slots=False)

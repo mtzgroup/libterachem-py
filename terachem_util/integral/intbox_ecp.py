@@ -5,7 +5,7 @@ from ..system import System
 from ..basis import BasisInfo
 from ..typing import NDArrayf64
 
-from attrs import define
+from attrs import define, evolve
 import numpy as np
 
 from contextlib import contextmanager
@@ -26,10 +26,8 @@ def use_intbox_ecp(intw: Integrals) -> Iterator[Integrals]:
     initialize_ecp(intbox, present)
 
     w = ECPIntegralWrapper.from_integrals(intw)
-    intw.build_hcore = w.build_hcore
-    intw.hcore_grad = w.hcore_grad
     try:
-        yield intw
+        yield evolve(intw, build_hcore=w.build_hcore, hcore_grad=w.hcore_grad)
     finally:
         intbox.clear_ecp()
 

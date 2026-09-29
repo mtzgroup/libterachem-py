@@ -2,15 +2,19 @@ from terachem_util.integral import IntWrapper
 from terachem_util.basis import BasisInfo
 from terachem_util.typing import NDArrayf64
 
-from attrs import define, field
+from attrs import define, evolve, field
 import numpy as np
 
 from collections.abc import Callable
-from typing import cast
+
+
+def incremental_jk(intw: IntWrapper) -> IntWrapper:
+    inc = IncrementalJK(intw)
+    return evolve(intw, j_fock=inc.j_fock, k_fock=inc.k_fock)
 
 
 @define
-class IncrementalJKIntegralWrapper:
+class IncrementalJK:
     """Incremental J/K Fock build for SCF.
 
     Assumptions:
@@ -49,12 +53,6 @@ class IncrementalJKIntegralWrapper:
         fn(_d, _f)
         fock[...] += _f
         self._cache[self._idx] = (density, _f)
-
-    def __getattr__(self, name: str):
-        return getattr(self.intw, name)
-
-    def cast(self) -> IntWrapper:
-        return cast(IntWrapper, self)
 
 
 def has_diffuse_functions(bi: BasisInfo) -> bool:
