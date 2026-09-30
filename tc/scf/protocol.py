@@ -1,4 +1,5 @@
-from terachem_util.integral import IntWrapper, IntegralLayer, XCFunctional
+from terachem_util.integral import IntWrapper, IntegralBase, IntegralLayer, XCFunctional
+from terachem_util.basis import BasisSpec
 from terachem_util.system import System
 from terachem_util.typing import NDArrayf64, FockLike
 
@@ -91,7 +92,11 @@ class PreSCFData:
 @runtime_checkable
 class GuessFn[FockT: FockLike](Protocol):
     def guess(
-        self, mol: System, basis: str, method: SCFMethod[FockT, Any]
+        self,
+        mol: System,
+        basis: BasisSpec,
+        method: SCFMethod[FockT, Any],
+        integral_base: IntegralBase,
     ) -> FockT: ...
 
 

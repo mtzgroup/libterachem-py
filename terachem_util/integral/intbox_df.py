@@ -1,9 +1,7 @@
 from .intbox import _resolve_omega
-from .integral import use_integral, chained
 from .protocol import (
     Integrals,
     IntOptions,
-    IntegralBase,
     IntegralLayer,
     JKTerms,
 )
@@ -15,7 +13,6 @@ from attrs import define, evolve, field
 from collections.abc import Iterator
 from contextlib import contextmanager
 from enum import IntEnum
-from functools import partial
 
 
 class DFMode(IntEnum):
@@ -28,25 +25,12 @@ class DFMode(IntEnum):
     RAW_3C = 4
 
 
-def use_df_integral_for(
-    aux_basis: str, terms: JKTerms = "jk", metric_thre: float = 1e-7
-) -> IntegralBase:
-    """`use_integral` with density-fitted J/K."""
-    return chained(
-        partial(use_integral, aux_basis=aux_basis),
-        use_df_for(terms, metric_thre),
-    )
-
-
 def use_df_for(terms: JKTerms = "jk", metric_thre: float = 1e-7) -> IntegralLayer:
     assert terms in ("j", "k", "jk"), f"Invalid DF terms: {terms}"
 
     @contextmanager
     def use_df(intw: Integrals) -> Iterator[Integrals]:
-        assert intw.aux_bi is not None, (
-            "density fitting requires an auxiliary basis; "
-            "use use_df_integral_for or pass aux_basis to use_integral"
-        )
+        assert intw.aux_bi is not None, "density fitting requires an auxiliary basis"
         w = DFIntegralWrapper(intw.opts, metric_thre)
         if "j" in terms:
             intw = evolve(intw, j_fock=w.j_fock, j_grad=w.j_grad)

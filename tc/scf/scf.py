@@ -13,6 +13,7 @@ from .session import SCFSession
 from .incremental import incremental_jk, has_diffuse_functions
 from .util import Tabulator, timed_integrals
 from terachem_util.system import System
+from terachem_util.basis import BasisSpec
 from terachem_util.integral import (
     IntWrapper,
     IntOptions,
@@ -39,7 +40,7 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
     """Framework for self-consistent field methods."""
 
     mol: System
-    basis: str
+    basis: BasisSpec = field(converter=BasisSpec.of)
     method: SCFMethod[FockT, EffFockT]
     external_methods: list[Any] = Factory(list)
     converger: SCFConverger[FockT, EffFockT] = Factory(DIIS)
@@ -68,14 +69,14 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
 
     @contextmanager
     def session(self) -> Iterator[SCFSession[FockT, EffFockT]]:
-        guess_ref = Ref[FockT | None](None)
-        self._hooks.hook_scf_guess(self.mol, self.basis, self.method, guess_ref)
-        guess = guess_ref.value
+        base = self.integral_base
+        self._hooks.hook_scf_prepare(self.mol, self.basis, self.method, base)
+        guess = None
         if isinstance(self.guess_fn, GuessFn):
-            guess = self.guess_fn.guess(self.mol, self.basis, self.method)
+            guess = self.guess_fn.guess(self.mol, self.basis, self.method, base)
         xc = [self.method.use_functional] if is_dft(self.method) else []
-        base = chained(self.integral_base, *self.integral_layers, *xc)
-        with base(self.mol, self.basis, opts=self.intopts) as self.intw:
+        use_int = chained(base, *self.integral_layers, *xc)
+        with use_int(self.mol, self.basis, opts=self.intopts) as self.intw:
             yield SCFSession(
                 self.mol, self.method, self.intw, self._hooks, lambda: self._run(guess)
             )

@@ -10,7 +10,7 @@ from .protocol import (
 )
 from ..context import ensure_gpubox
 from ..system import System, PeriodicSystem
-from ..basis import BasisInfo, MAX_ANGMOM_AUX
+from ..basis import BasisInfo, BasisSpec, BasisSpecLike, MAX_ANGMOM_AUX
 from ..typing import NDArrayf64
 
 from contextlib import contextmanager, ExitStack
@@ -20,16 +20,15 @@ from collections.abc import Iterator
 @contextmanager
 def use_integral(
     system: System,
-    basis: str,
+    basis: BasisSpecLike,
     opts: IntOptions | None = None,
-    *,
-    aux_basis: str | None = None,
 ) -> Iterator[Integrals]:
     opts = opts or IntOptions()
-    bi = BasisInfo.from_basis_file(basis, system.atm_names)
+    basis = BasisSpec.of(basis)
+    bi = BasisInfo.from_basis_file(basis.name, system.atm_names)
     aux_bi = None
-    if aux_basis is not None:
-        aux_bi = BasisInfo.from_basis_file(aux_basis, system.atm_names, MAX_ANGMOM_AUX)
+    if basis.aux is not None:
+        aux_bi = BasisInfo.from_basis_file(basis.aux, system.atm_names, MAX_ANGMOM_AUX)
     intw = Integrals(opts, system, bi, aux_bi)
     ensure_gpubox()
     with ExitStack() as stack:

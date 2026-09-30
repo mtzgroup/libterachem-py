@@ -1,7 +1,8 @@
 from .util import Tabulator
 from .protocol import SCFMethod, PreSCFData, SCFResult
 from terachem_util.system import System
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntWrapper, IntegralBase
+from terachem_util.basis import BasisSpec
 from terachem_util.typing import NDArrayf64, FockLike
 
 from attrs import define, Factory
@@ -15,13 +16,13 @@ class Ref[T]:
 
 
 @runtime_checkable
-class WithHookSCFGuess[FockT: FockLike](Protocol):
-    def _hook_scf_guess(
+class WithHookSCFPrepare(Protocol):
+    def _hook_scf_prepare(
         self,
         mol: System,
-        basis: str,
-        method: SCFMethod[FockT, Any],
-        guess_ref: Ref[FockT | None],
+        basis: BasisSpec,
+        method: SCFMethod[Any, Any],
+        integral_base: IntegralBase,
     ) -> None: ...
 
 
@@ -66,7 +67,7 @@ class WithHookGradientPostrun(Protocol):
 
 @define
 class HookRegistry:
-    _scf_guess: list[WithHookSCFGuess] = Factory(list)
+    _scf_prepare: list[WithHookSCFPrepare] = Factory(list)
     _scf_prerun: list[WithHookSCFPrerun] = Factory(list)
     _scf_preloop: list[WithHookSCFPreloop] = Factory(list)
     _scf_poststep: list[WithHookSCFPoststep] = Factory(list)
@@ -74,8 +75,8 @@ class HookRegistry:
     _gradient_postrun: list[WithHookGradientPostrun] = Factory(list)
 
     def register(self, hook: Any):
-        if isinstance(hook, WithHookSCFGuess):
-            self._scf_guess.append(hook)
+        if isinstance(hook, WithHookSCFPrepare):
+            self._scf_prepare.append(hook)
         if isinstance(hook, WithHookSCFPrerun):
             self._scf_prerun.append(hook)
         if isinstance(hook, WithHookSCFPreloop):
@@ -87,15 +88,15 @@ class HookRegistry:
         if isinstance(hook, WithHookGradientPostrun):
             self._gradient_postrun.append(hook)
 
-    def hook_scf_guess[FockT: FockLike](
+    def hook_scf_prepare(
         self,
         mol: System,
-        basis: str,
-        method: SCFMethod[FockT, Any],
-        guess_ref: Ref[FockT | None],
+        basis: BasisSpec,
+        method: SCFMethod[Any, Any],
+        integral_base: IntegralBase,
     ) -> None:
-        for hook in self._scf_guess:
-            hook._hook_scf_guess(mol, basis, method, guess_ref)
+        for hook in self._scf_prepare:
+            hook._hook_scf_prepare(mol, basis, method, integral_base)
 
     def hook_scf_prerun(self, tab: Tabulator) -> None:
         for hook in self._scf_prerun:

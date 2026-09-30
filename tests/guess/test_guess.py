@@ -1,6 +1,7 @@
 from tc.guess import sad_guess
 from tc.scf.hf import rhf, uhf
 from terachem_util.integral import use_integral, IntOptions
+from terachem_util.basis import BasisSpec
 from terachem_util.system import System
 
 import pytest
@@ -49,7 +50,7 @@ def test_guess_energy(
     charge, mult = charge_mult
     mol = System.from_str(system).with_(charge=charge, spinmult=mult)
     method = method_factory()
-    den = guess_fn.guess(mol, basis, method)
+    den = guess_fn.guess(mol, BasisSpec(basis), method, use_integral)
     with use_integral(mol, basis, opts=IntOptions().double()) as intw:
         hcore = intw.build_hcore()
         _, energy = method.build_fock(intw, den, hcore, return_energy=True)

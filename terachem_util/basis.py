@@ -4,7 +4,7 @@ from functools import cache, cached_property
 from collections.abc import Callable
 from typing import Self, Protocol, TYPE_CHECKING
 
-from attrs import define, field
+from attrs import define, field, frozen
 import numpy as np
 
 from .path import get_terachem_path
@@ -60,6 +60,26 @@ def parse_basis_file(fh, *, max_angmom: int) -> dict[str, AtomBasis]:
 def load_basis(basis_name: str, *, max_angmom: int) -> dict[str, AtomBasis]:
     with open(get_terachem_path() / "basis" / basis_name, "r") as fh:
         return parse_basis_file(fh, max_angmom=max_angmom)
+
+
+type BasisSpecLike = BasisSpec | str | tuple[str, str]
+
+
+@frozen
+class BasisSpec:
+    name: str
+    aux: str | None = None
+
+    @classmethod
+    def of(cls, basis: BasisSpecLike) -> "BasisSpec":
+        match basis:
+            case BasisSpec():
+                return basis
+            case str():
+                return cls(basis)
+            case (name, aux):
+                return cls(name, aux)
+        raise TypeError(f"Invalid basis specification: {basis!r}")
 
 
 def normalize_shell(angl, alpha, coeff):

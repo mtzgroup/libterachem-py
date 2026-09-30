@@ -5,8 +5,9 @@ from tc.scf.converger import DIIS
 from terachem_util.integral import (
     IntOptions,
     use_integral,
-    use_df_integral_for,
-    use_thc_integral_for,
+    use_df_for,
+    use_thc_for,
+    stack_layers,
 )
 from terachem_util.integral.thcfitbox import THCIntegralWrapper
 from terachem_util.thc import fit_thc, thcfit_default_params, dft_grid, rdvr_grid
@@ -16,13 +17,11 @@ from terachem_util.linalg import asarray
 import numpy as np
 import pytest
 
-from functools import partial
-
 
 WATER = System.from_str("O 0 0 0\nH 0 -1.4 1.1\nH 0 1.4 1.1", unit="Bohr")
 O2 = System.from_str("O 0 0 0\nO 0 0 2.26767", unit="Bohr").with_(spinmult=3)
 OPTS = IntOptions(thre_all=1e-14).double()
-AUX = "cc-pvdz-ri"
+BASIS = ("cc-pvdz", "cc-pvdz-ri")
 
 
 @pytest.fixture(scope="module")
@@ -33,7 +32,7 @@ def water_density():
 
 @pytest.fixture(scope="module")
 def water_fit():
-    with use_integral(WATER, "cc-pvdz", opts=OPTS, aux_basis=AUX) as iw:
+    with use_integral(WATER, BASIS, opts=OPTS) as iw:
         x, z = fit_thc(
             iw.system,
             iw.bi,
@@ -55,7 +54,7 @@ def _einsum_jk(x, z, den):
 def _df_jk(mol, den):
     nao = den.shape[0]
     j, k = np.zeros((nao, nao)), np.zeros((nao, nao))
-    with use_df_integral_for(AUX)(mol, "cc-pvdz", opts=OPTS) as iw:
+    with use_integral(mol, BASIS, opts=OPTS) as iw, use_df_for()(iw) as iw:
         iw.j_fock(den, j, 1.0)
         iw.k_fock(den, k, 1.0)
     return j, k
@@ -126,12 +125,11 @@ SCF_CASES = dict(
     "mol,method,grid,terms,energy", SCF_CASES.values(), ids=SCF_CASES.keys()
 )
 def test_thc_scf(mol, method, grid, terms, energy):
-    fac = use_thc_integral_for(AUX, grid, terms=terms)
     r = SCF(
         mol,
-        "cc-pvdz",
+        BASIS,
         method(),
-        integral_base=fac,
+        integral_layers=[use_thc_for(grid, terms)],
         intopts=OPTS,
         converger=DIIS(conv_thre=1e-9),
     ).run()
@@ -145,16 +143,17 @@ def test_thc_preserves_xc_grid(water_density):
     den = 0.5 * water_density
     nao = den.shape[0]
 
-    def xc_energy(factory):
+    def xc_energy(*layers):
         with (
-            factory(WATER, "cc-pvdz", opts=OPTS) as iw,
+            use_integral(WATER, BASIS, opts=OPTS) as iw,
+            stack_layers(iw, *layers) as iw,
             xc(iw, polarized=False) as iw,
         ):
             exc, _ = iw.xc_fock(den, np.zeros((nao, nao)))
             return exc
 
-    exc_plain = xc_energy(partial(use_integral, aux_basis=AUX))
-    exc_thc = xc_energy(use_thc_integral_for(AUX, dft_grid(0)))
+    exc_plain = xc_energy()
+    exc_thc = xc_energy(use_thc_for(dft_grid(0)))
     assert abs(exc_thc - exc_plain) < 1e-10
 
 

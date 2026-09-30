@@ -46,7 +46,7 @@ def main() -> None:
 
     with (
         use(gpubox([0])),
-        use_integral(mol, "cc-pvdz", aux_basis="cc-pvdz-ri", opts=opts) as intw,
+        use_integral(mol, ("cc-pvdz", "cc-pvdz-ri"), opts=opts) as intw,
         use(thcfitbox, gridbox),
     ):
         npoints, centers, xyz, w, weights = _read_custom_grid(GRID_FILE)

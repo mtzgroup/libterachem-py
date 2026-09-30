@@ -1,6 +1,6 @@
 from .grid.protocol import GridIntegrator
 from ..system import System
-from ..basis import BasisInfo
+from ..basis import BasisInfo, BasisSpecLike
 from ..typing import NDArrayf64
 
 from attrs import define, frozen, Factory, evolve
@@ -269,7 +269,7 @@ class IntegralBase(Protocol):
     def __call__(
         self,
         system: System,
-        basis: str,
+        basis: BasisSpecLike,
         opts: IntOptions | None = None,
     ) -> AbstractContextManager[Integrals]: ...
 

@@ -3,7 +3,7 @@ from tc.scf.hf import rhf, uhf, rohf
 from tc.scf.dft import rks, uks, functional
 from tc.scf.converger import DIIS
 from terachem_util.system import System
-from terachem_util.integral import IntOptions, use_df_integral_for, chained
+from terachem_util.integral import IntOptions, use_integral, use_df_for, chained
 
 from attrs import evolve
 
@@ -16,28 +16,29 @@ from contextlib import contextmanager
 WATER = System.from_str("O 0 0 0\nH 0 -1.4 1.1\nH 0 1.4 1.1", unit="Bohr")
 O2 = System.from_str("O 0 0 0\nO 0 0 2.26767", unit="Bohr").with_(spinmult=3)
 H2 = System.from_str("H 0 0 0\nH 0 0 1.4", unit="Bohr")
-DF = use_df_integral_for("cc-pvdz-rifit")
+BASIS = ("cc-pvdz", "cc-pvdz-rifit")
+DF = chained(use_integral, use_df_for())
 
 # fmt: off
 # References: PySCF 2.14 (cart=True, cc-pvdz/cc-pvdz-ri, conv_tol=1e-12, Bohr),
 # except O2 from TeraChem tests/DensityFitting/o2_cc_pvdz_uhf (PySCF 2.7).
 REFERENCE_CASES = dict(
     water_jk=(
-        WATER, rhf, DF,
+        WATER, rhf, use_df_for(),
         -76.02831026609242,
         [[0, 0, 0.004083612377],
          [0, 0.005336332891, -0.002041806188],
          [0, -0.005336332891, -0.002041806188]],
     ),
     water_rij=(
-        WATER, rhf, use_df_integral_for("cc-pvdz-rifit", "j"),
+        WATER, rhf, use_df_for("j"),
         -76.02955406130455,
         [[0, 0, 0.004138818220],
          [0, 0.005363053518, -0.002069409110],
          [0, -0.005363053518, -0.002069409110]],
     ),
     o2_jk=(
-        O2, uhf, DF,
+        O2, uhf, use_df_for(),
         -149.632385027659,
         [[0, 0, -0.0800986423], [0, 0, 0.0800986423]],
     ),
@@ -46,16 +47,16 @@ REFERENCE_CASES = dict(
 
 
 @pytest.mark.parametrize(
-    "mol,method,factory,energy,gradient",
+    "mol,method,layer,energy,gradient",
     REFERENCE_CASES.values(),
     ids=REFERENCE_CASES.keys(),
 )
-def test_df_reference(mol, method, factory, energy, gradient):
+def test_df_reference(mol, method, layer, energy, gradient):
     scf = SCF(
         mol,
-        "cc-pvdz",
+        BASIS,
         method(),
-        integral_base=factory,
+        integral_layers=[layer],
         intopts=IntOptions(thre_all=1e-14).double(),
         converger=DIIS(conv_thre=1e-9),
     )
@@ -69,9 +70,9 @@ def test_df_range_separated():
     mol = System.from_str("O 0 0 0\nH 0 0 1.8", unit="Bohr").with_(spinmult=2)
     scf = SCF(
         mol,
-        "cc-pvdz",
+        BASIS,
         uks(functional("camb3lyp")),
-        integral_base=DF,
+        integral_layers=[use_df_for()],
         intopts=IntOptions(thre_all=1e-14, grid_type=4).double(),
         converger=DIIS(conv_thre=1e-7),
     )
@@ -113,7 +114,7 @@ def test_df_gradient_finite_difference(term, distinct, symmetric, range_paramete
         a = rng.normal(size=(n, n)) * 0.1
         return a + a.T if symmetric else a
 
-    with DF(H2, "cc-pvdz", opts=opts) as w:
+    with DF(H2, BASIS, opts=opts) as w:
         p = random_density(w.bi.nao_cart)
         q = random_density(w.bi.nao_cart) if distinct else p
         g = np.zeros_like(H2.geometry)
@@ -126,7 +127,7 @@ def test_df_gradient_finite_difference(term, distinct, symmetric, range_paramete
     for dz in (-h, h):
         xyz = H2.geometry.copy()
         xyz[1, 2] += dz
-        with DF(evolve(H2, geometry=xyz), "cc-pvdz", opts=opts) as w:
+        with DF(evolve(H2, geometry=xyz), BASIS, opts=opts) as w:
             f = np.zeros_like(p)
             if term == "j":
                 w.j_fock(q, f, *range_parameters)
@@ -139,7 +140,7 @@ def test_df_gradient_finite_difference(term, distinct, symmetric, range_paramete
 
 
 def test_df_omega_guard():
-    with DF(H2, "cc-pvdz", opts=IntOptions(omega=0.3).double()) as w:
+    with DF(H2, BASIS, opts=IntOptions(omega=0.3).double()) as w:
         p = np.eye(w.bi.nao_cart)
         f = np.zeros_like(p)
         w.k_fock(p, f, 0.0, 1.0)
@@ -153,7 +154,7 @@ def test_df_omega_guard():
 
 
 def test_df_distinct_nonsymmetric_gradient_rejected():
-    with DF(H2, "cc-pvdz") as w:
+    with DF(H2, BASIS) as w:
         p = np.eye(w.bi.nao_cart)
         with pytest.raises(AssertionError, match="identical nonsymmetric"):
             w.k_grad(p, p.copy(), np.zeros_like(H2.geometry), False)
@@ -164,7 +165,7 @@ def test_df_distinct_nonsymmetric_gradient_rejected():
     "range_parameters", [(0.7, 0.0, 0.0), (0.0, -0.4, 0.3), (0.2, 0.7, 0.3)]
 )
 def test_df_k_mo_matches_k(range_parameters, symmetric):
-    with DF(WATER, "cc-pvdz", opts=IntOptions(thre_all=1e-14).double()) as w:
+    with DF(WATER, BASIS, opts=IntOptions(thre_all=1e-14).double()) as w:
         assert w.k_fock_mo is not None and w.k_grad_mo is not None
         rng = np.random.default_rng(7)
         nao = w.bi.nao_cart
@@ -200,14 +201,15 @@ MO_K_CASES = dict(
 @pytest.mark.parametrize("mol,method", MO_K_CASES.values(), ids=MO_K_CASES.keys())
 def test_df_scf_k_mo_matches_k(mol, method):
     fock_calls, grad_calls = [], []
-    mo = chained(DF, spy_mo("k_fock_mo", fock_calls), spy_mo("k_grad_mo", grad_calls))
+    with_mo = [spy_mo("k_fock_mo", fock_calls), spy_mo("k_grad_mo", grad_calls)]
+    without_mo = [without_mo_k]
     results = []
-    for factory in (mo, chained(DF, without_mo_k)):
+    for layers in (with_mo, without_mo):
         scf = SCF(
             mol,
-            "cc-pvdz",
+            BASIS,
             method(),
-            integral_base=factory,
+            integral_layers=[use_df_for(), *layers],
             intopts=IntOptions(thre_all=1e-14).double(),
             converger=DIIS(conv_thre=1e-7),
             timing=True,

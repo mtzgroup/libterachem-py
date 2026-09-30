@@ -107,7 +107,7 @@ def _thc_basis_context():
     mol = System.from_str(MOLECULE)
     opts = IntOptions(pq_thre=PQ_THRE)
     with (
-        use_integral(mol, "cc-pvdz", aux_basis="cc-pvdz-ri", opts=opts) as intw,
+        use_integral(mol, ("cc-pvdz", "cc-pvdz-ri"), opts=opts) as intw,
         use(thcfitbox, gridbox),
     ):
         yield mol, intw.bi

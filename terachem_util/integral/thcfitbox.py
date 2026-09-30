@@ -1,7 +1,5 @@
-from .integral import use_integral, chained
 from .protocol import (
     Integrals,
-    IntegralBase,
     IntegralLayer,
     JKTerms,
 )
@@ -11,26 +9,12 @@ from ..typing import NDArrayf64
 from attrs import define, evolve
 
 from contextlib import contextmanager
-from functools import partial
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ..thc import GridBuilder
     from terachem.types.thcfitbox import THCFitBoxParams
-
-
-def use_thc_integral_for(
-    aux_basis: str,
-    grid: "GridBuilder",
-    terms: JKTerms = "jk",
-    params: "THCFitBoxParams | None" = None,
-) -> IntegralBase:
-    """`use_integral` with THC-fitted J/K."""
-    return chained(
-        partial(use_integral, aux_basis=aux_basis),
-        use_thc_for(grid, terms, params),
-    )
 
 
 def use_thc_for(
@@ -44,9 +28,7 @@ def use_thc_for(
     def use_thc(intw: Integrals) -> Iterator[Integrals]:
         from ..thc import fit_thc, thcfit_default_params
 
-        assert intw.aux_bi is not None, (
-            "THC requires an auxiliary basis; use use_thc_integral_for"
-        )
+        assert intw.aux_bi is not None, "THC requires an auxiliary basis"
         x, z = fit_thc(
             intw.system,
             intw.bi,

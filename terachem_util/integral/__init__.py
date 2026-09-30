@@ -6,8 +6,8 @@ from .integral import (
     k_grad_maybe_mo,
 )
 from .dftbox import use_dft
-from .intbox_df import use_df_integral_for, use_df_for
-from .thcfitbox import use_thc_integral_for, use_thc_for
+from .intbox_df import use_df_for
+from .thcfitbox import use_thc_for
 from .protocol import (
     IntWrapper,
     Integrals,
@@ -23,9 +23,7 @@ from .protocol import (
 __all__ = [
     "use_integral",
     "use_dft",
-    "use_df_integral_for",
     "use_df_for",
-    "use_thc_integral_for",
     "use_thc_for",
     "JKTerms",
     "KParams",
