@@ -97,7 +97,7 @@ class DIIS[FT: FockLike]:
             return self._unflatten(self.fock_history[p, :])
 
         # Weighted sum of the previous Fock matrices
-        fock_diis = np.einsum("i,i...->...", coeffs[:n], self.fock_history[:n, :])
+        fock_diis = coeffs[:n] @ self.fock_history[:n, :]
         return self._unflatten(fock_diis)
 
     @staticmethod

@@ -54,7 +54,7 @@ class RKSBuilder:
             k_fock_maybe_mo(intw, den, orbitals, fock, fr, lr, omega)
         energy = 0.0
         if return_energy:
-            energy = float(np.einsum("pq,pq->", fock + hcore, den)) / 2
+            energy = 0.5 * float(np.vdot(fock, den) + np.vdot(hcore, den))
         e_xc, nelec = intw.xc_fock(den * 0.5, fock)
         self._tab.add_value(e_xc=e_xc)
         if return_energy:
@@ -107,9 +107,9 @@ class SpinKSFockBuilder:
             k_fock_maybe_mo(intw, db, gb, fb, fr, lr, omega)
         energy = 0.0
         if return_energy:
-            ea = np.einsum("pq,pq->", fa + hcore, da)
-            eb = np.einsum("pq,pq->", fb + hcore, db)
-            energy = 0.5 * float(ea + eb)
+            energy = 0.5 * float(
+                np.vdot(fa, da) + np.vdot(fb, db) + np.vdot(hcore, dtot)
+            )
         e_xc, nelec = intw.uxc_fock(da, db, fa, fb)
         self._tab.add_value(e_xc=e_xc)
         if return_energy:

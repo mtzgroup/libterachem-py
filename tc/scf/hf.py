@@ -27,7 +27,7 @@ class RHFBuilder:
         k_fock_maybe_mo(intw, den, orbitals, fock, -0.5)
         energy = 0.0
         if return_energy:
-            energy = float(np.einsum("pq,pq->", fock + hcore, den)) / 2
+            energy = 0.5 * float(np.vdot(fock, den) + np.vdot(hcore, den))
         return fock, energy
 
 
@@ -88,9 +88,9 @@ class SpinFockBuilder:
         energy = 0.0
         if return_energy:
             # E = 0.5 * Tr[(H + F_a) * D_a + (H + F_b) * D_b] + E_nuc
-            ea = np.einsum("pq,pq->", fa + hcore, da)
-            eb = np.einsum("pq,pq->", fb + hcore, db)
-            energy = 0.5 * float(ea + eb)
+            energy = 0.5 * float(
+                np.vdot(fa, da) + np.vdot(fb, db) + np.vdot(hcore, dtot)
+            )
         return (fa, fb), energy
 
 
