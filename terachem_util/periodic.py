@@ -1,5 +1,5 @@
-from terachem import periodicbox
-from terachem.types.periodicbox import (
+from terachem_box import periodicbox
+from terachem_box.types.periodicbox import (
     LatticeVector,
     LatticeInfo,
     PeriodicParameter,

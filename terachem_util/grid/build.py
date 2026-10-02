@@ -7,7 +7,7 @@ from ..system import System
 from ..units import Bohr
 from ..path import get_terachem_path
 from ..typing import NDArrayf64, NDArrayi32
-from terachem import gridbox
+from terachem_box import gridbox
 
 import numpy as np
 from attrs import frozen

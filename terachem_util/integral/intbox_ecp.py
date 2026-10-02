@@ -20,7 +20,7 @@ def use_intbox_ecp(intw: Integrals) -> Iterator[Integrals]:
     Registers the ECP terms with intbox and augments `build_hcore`/`hcore_grad`
     with the ECP contribution.
     """
-    from terachem import intbox
+    from terachem_box import intbox
 
     present = [(i, e) for i, e in enumerate(intw.bi.ecp) if e is not None]
     initialize_ecp(intbox, present)
@@ -71,7 +71,7 @@ class ECPIntegralWrapper:
         self.ecp_grad(xyzq, density, grad, ptgrad, scale_full_range)
 
     def ecp_core(self, xyzq: NDArrayf64, hcore: NDArrayf64, scale: float = 1.0) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         threpq = self.opts.pq_thre * abs(scale)
         thremmecp = self.opts.thre_mmecp
@@ -85,7 +85,7 @@ class ECPIntegralWrapper:
         ptgrad: NDArrayf64,
         scale: float = 1.0,
     ) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         threpq = self.opts.pq_thre * abs(scale)
         thremmecp = self.opts.thre_mmecp

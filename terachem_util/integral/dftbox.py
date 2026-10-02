@@ -11,7 +11,7 @@ from collections.abc import Iterator
 
 @contextmanager
 def use_dft(intw: Integrals) -> Iterator[Integrals]:
-    from terachem import dftbox
+    from terachem_box import dftbox
 
     with use_xc_grid(intw) as intw_grid, use(dftbox):
         xc = XCIntegralWrapper(intw.opts, isinstance(intw.system, PeriodicSystem))
@@ -26,7 +26,7 @@ def use_dft(intw: Integrals) -> Iterator[Integrals]:
 
 @contextmanager
 def use_xc_grid(intw: Integrals) -> Iterator[Integrals]:
-    from terachem import gridbox
+    from terachem_box import gridbox
     from .grid.integrator import setup_grid
 
     system, bi, opts = intw.system, intw.bi, intw.opts
@@ -40,7 +40,7 @@ class XCIntegralWrapper:
     periodic: bool
 
     def xc_fock(self, density: NDArrayf64, fock: NDArrayf64) -> tuple[float, float]:
-        from terachem import dftbox
+        from terachem_box import dftbox
 
         return dftbox.xc_fock_ground_state(
             self.opts.thre_xc, self.opts.thre_spdp, density, fock, self.periodic
@@ -53,7 +53,7 @@ class XCIntegralWrapper:
         fock_a: NDArrayf64,
         fock_b: NDArrayf64,
     ) -> tuple[float, float]:
-        from terachem import dftbox
+        from terachem_box import dftbox
 
         da, db = density_a, density_b
         fa, fb = fock_a, fock_b
@@ -62,7 +62,7 @@ class XCIntegralWrapper:
         )
 
     def xc_grad(self, density: NDArrayf64, grad: NDArrayf64) -> None:
-        from terachem import dftbox
+        from terachem_box import dftbox
 
         dftbox.xc_grad_ground_state(
             self.opts.thre_xc, self.opts.thre_spdp, density, grad, self.periodic
@@ -74,7 +74,7 @@ class XCIntegralWrapper:
         density_b: NDArrayf64,
         grad: NDArrayf64,
     ) -> None:
-        from terachem import dftbox
+        from terachem_box import dftbox
 
         da, db = density_a, density_b
         dftbox.uxc_grad_ground_state(

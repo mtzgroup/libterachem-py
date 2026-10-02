@@ -3,7 +3,7 @@ from .context import use, require_single_gpu
 from .grid import MolecularGrid, build_dft_grid, build_thc_grid
 from .system import System
 from .typing import NDArrayf64
-from terachem.types.thcfitbox import THCFitBoxParams
+from terachem_box.types.thcfitbox import THCFitBoxParams
 
 import numpy as np
 
@@ -48,7 +48,7 @@ def fit_thc(
     pq_thre: float,
 ) -> tuple[NDArrayf64, NDArrayf64]:
     """Fit THC tensors X (npt x nao) and Z (npt x npt) for the current geometry."""
-    from terachem import thcfitbox, gridbox
+    from terachem_box import thcfitbox, gridbox
 
     require_single_gpu("THC fitting")
     with use(thcfitbox, gridbox):

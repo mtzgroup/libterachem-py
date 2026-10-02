@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 @contextmanager
 def use_periodicbox(intw: Integrals) -> Iterator[Integrals]:
-    from terachem import periodicbox
+    from terachem_box import periodicbox
     from ..basis import initialize_integral_shells
     from ..periodic import setup_periodic_parameters
 
@@ -44,7 +44,7 @@ class PeriodicIntegralWrapper:
         scale_full_range: float = 1.0,
         scale_long_range: float = 0.0,
     ) -> float:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
         xyzq = np.c_[self.system.geometry, self.bi.effective_charges(self.system)]
@@ -56,7 +56,7 @@ class PeriodicIntegralWrapper:
         scale_full_range: float = 1.0,
         scale_long_range: float = 0.0,
     ) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
         xyzq = np.c_[self.system.geometry, self.bi.effective_charges(self.system)]
@@ -68,7 +68,7 @@ class PeriodicIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ) -> NDArrayf64:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         hcore = np.zeros((self.bi.nao_cart, self.bi.nao_cart))
         periodicbox.one_e_k_core(hcore)
@@ -84,7 +84,7 @@ class PeriodicIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ):
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
         self._warn_omega(omega)
@@ -99,7 +99,7 @@ class PeriodicIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ):
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         periodicbox.one_e_k_gradient(density, grad)
         xyzq = np.c_[self.system.geometry, self.bi.effective_charges(self.system)]
@@ -117,7 +117,7 @@ class PeriodicIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ):
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
         self._warn_omega(omega)
@@ -127,7 +127,7 @@ class PeriodicIntegralWrapper:
 
     def compute_overlap(self) -> tuple[NDArrayf64, NDArrayf64]:
         s = np.zeros((self.bi.nao_cart, self.bi.nao_cart))
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         periodicbox.overlap(s)
         x = canonical_orthogonalize(s, self.opts.xtol)
@@ -138,7 +138,7 @@ class PeriodicIntegralWrapper:
         w: NDArrayf64,
         grad: NDArrayf64,
     ) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         periodicbox.overlap_gradient(w, grad, True)
 
@@ -150,7 +150,7 @@ class PeriodicIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
         self._warn_omega(omega)
@@ -167,7 +167,7 @@ class PeriodicIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ):
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
         thresp, thredp = self.opts.thre_jk_grad, 0.01 * self.opts.thre_spdp
@@ -191,7 +191,7 @@ class PeriodicIntegralWrapper:
         *,
         symmetric_density: bool = True,
     ) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         fr, lr = scale_full_range, scale_long_range
         thresp, thredp = self.opts.thre_k, self.opts.thre_spdp
@@ -208,7 +208,7 @@ class PeriodicIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ):
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         p1, p2 = density_left, density_right
         fr, lr = scale_full_range, scale_long_range

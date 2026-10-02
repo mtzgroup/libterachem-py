@@ -3,8 +3,8 @@ from .util import root_spaces_converter
 from .protocol import CIIntegrals, CIResult, RootSpaces, SpinMultiplicity
 from ..density import symmetrize_active_pair_tensor, symmetrize_opdm
 from ..protocol import MOPartition
-from terachem import cibox
-from terachem.types.cibox import ActiveSpaceInfo, CIBoxOptions, CiSolveRequest
+from terachem_box import cibox
+from terachem_box.types.cibox import ActiveSpaceInfo, CIBoxOptions, CiSolveRequest
 from terachem_util.ci import declare_cibox_options, declare_davidson_options
 from terachem_util.context import use, cibox as _cibox
 from terachem_util.typing import NDArrayf64

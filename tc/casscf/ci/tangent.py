@@ -4,7 +4,7 @@ from ..density import symmetrize_opdm, symmetrize_active_pair_tensor
 from ..integrals import CASSCFIntegrals
 from ..regularization import safe_reciprocal
 from terachem_util.typing import NDArrayf64, NDArrayInt
-from terachem import cibox
+from terachem_box import cibox
 
 import numpy as np
 from attrs import frozen

@@ -25,7 +25,7 @@ from .transition_couplings import (
 )
 from terachem_util.integral import IntWrapper
 from terachem_util.typing import NDArrayf64
-from terachem import cibox
+from terachem_box import cibox
 
 from attrs import frozen
 import numpy as np

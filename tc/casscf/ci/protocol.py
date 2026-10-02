@@ -1,6 +1,6 @@
 from ..protocol import MOPartition
 from terachem_util.typing import NDArrayf64
-from terachem.types.cibox import ActiveSpaceInfo
+from terachem_box.types.cibox import ActiveSpaceInfo
 
 from attrs import frozen
 

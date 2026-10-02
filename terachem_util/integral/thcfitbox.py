@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from ..thc import GridBuilder
-    from terachem.types.thcfitbox import THCFitBoxParams
+    from terachem_box.types.thcfitbox import THCFitBoxParams
 
 
 def use_thc_for(

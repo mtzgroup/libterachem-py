@@ -11,27 +11,27 @@ class PeriodicGridIntegrator:
 
     @property
     def num_grids(self) -> int:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         return periodicbox.request_num_grids()
 
     def get_grid(self, point_xyz: NDArrayf64, w: NDArrayf64) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         periodicbox.get_grid(point_xyz, w)
 
     def reorder_points_pregradient(self) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         periodicbox.reorder_points_for_gradient_calculation()
 
     def integrate(self, f: NDArrayf64) -> float:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         return periodicbox.numerical_integration(f)
 
     def collocate_o0(self, density: NDArrayf64, rho: NDArrayf64) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         thresp, thredp = self.opts.thre_xc, self.opts.thre_spdp
         gx, gy, gz = np.zeros_like(rho), np.zeros_like(rho), np.zeros_like(rho)
@@ -45,7 +45,7 @@ class PeriodicGridIntegrator:
         rhoy: NDArrayf64,
         rhoz: NDArrayf64,
     ) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         thresp, thredp = self.opts.thre_xc, self.opts.thre_spdp
         periodicbox.density_on_grid_o1(thresp, thredp, density, rho, rhox, rhoy, rhoz)
@@ -63,12 +63,12 @@ class PeriodicGridIntegrator:
         raise NotImplementedError("collocate_o2 is not implemented for periodic box")
 
     def becke_grad(self, e: NDArrayf64, grad: NDArrayf64) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         periodicbox.becke_weights_gradient(e, grad)
 
     def vxc_fock_o0(self, v: NDArrayf64, fock: NDArrayf64) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         thresp, thredp = self.opts.thre_xc, self.opts.thre_spdp
         vx, vy, vz = np.zeros_like(v), np.zeros_like(v), np.zeros_like(v)
@@ -82,7 +82,7 @@ class PeriodicGridIntegrator:
         vz: NDArrayf64,
         fock: NDArrayf64,
     ) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         thresp, thredp = self.opts.thre_xc, self.opts.thre_spdp
         periodicbox.sum_xc_to_fock_o1(thresp, thredp, v, vx, vy, vz, fock)
@@ -106,7 +106,7 @@ class PeriodicGridIntegrator:
         v: NDArrayf64,
         grad: NDArrayf64,
     ) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         thresp, thredp = self.opts.thre_xc, self.opts.thre_spdp
         vx, vy, vz = np.zeros_like(v), np.zeros_like(v), np.zeros_like(v)
@@ -124,7 +124,7 @@ class PeriodicGridIntegrator:
         vz: NDArrayf64,
         grad: NDArrayf64,
     ) -> None:
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         thresp, thredp = self.opts.thre_xc, self.opts.thre_spdp
         periodicbox.sum_xc_to_gradient_o1(

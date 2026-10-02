@@ -55,16 +55,18 @@ def doctor(show_ldd: bool = False) -> int:
 
 
 def _core_lib() -> Path:
-    package = PathFinder.find_spec("terachem")
-    assert package is not None, "Python package terachem not found"
-    spec = PathFinder.find_spec("terachem._core", package.submodule_search_locations)
-    assert spec is not None and spec.origin is not None, "terachem._core not found"
+    package = PathFinder.find_spec("terachem_box")
+    assert package is not None, "Python package terachem_box not found"
+    spec = PathFinder.find_spec(
+        "terachem_box._core", package.submodule_search_locations
+    )
+    assert spec is not None and spec.origin is not None, "terachem_box._core not found"
     return Path(spec.origin)
 
 
 def _probe():
     logger.info(f"TeraChem data: {get_terachem_path()}")
-    core = import_module("terachem._core")
+    core = import_module("terachem_box._core")
     logger.info(f"Import succeeded: {core.__file__}")
     logger.info("All loaded files in Python process:")
     paths = set()

@@ -8,7 +8,7 @@ from ..orbital_response import (
 )
 from ..response.reference_intermediates import ReferenceStateIntermediates
 from terachem_util.typing import NDArrayf64
-from terachem import cibox
+from terachem_box import cibox
 
 import numpy as np
 

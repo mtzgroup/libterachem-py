@@ -15,7 +15,7 @@ from collections.abc import Iterator, Callable
 
 @contextmanager
 def use_intbox(intw: Integrals) -> Iterator[Integrals]:
-    from terachem import intbox
+    from terachem_box import intbox
     from ..basis import initialize_integral_shells, initialize_auxbasis_shells
 
     system, bi, opts = intw.system, intw.bi, intw.opts
@@ -74,7 +74,7 @@ class IntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,  # for intbox only
     ) -> NDArrayf64:
-        from terachem import intbox
+        from terachem_box import intbox
 
         hcore = np.zeros((self.bi.nao_cart, self.bi.nao_cart))
         intbox.one_e_k_core(hcore)
@@ -90,7 +90,7 @@ class IntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ):
-        from terachem import intbox
+        from terachem_box import intbox
 
         fr, lr = scale_full_range, scale_long_range
         omega = _resolve_omega(self.opts, omega)
@@ -105,7 +105,7 @@ class IntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ):
-        from terachem import intbox
+        from terachem_box import intbox
 
         intbox.one_e_k_grad(density, grad)
         xyzq = np.c_[*_xyz_q(self.system, self.bi)]
@@ -123,7 +123,7 @@ class IntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ):
-        from terachem import intbox
+        from terachem_box import intbox
 
         fr, lr = scale_full_range, scale_long_range
         omega = _resolve_omega(self.opts, omega)
@@ -133,7 +133,7 @@ class IntegralWrapper:
 
     def compute_overlap(self) -> tuple[NDArrayf64, NDArrayf64]:
         s = np.zeros((self.bi.nao_cart, self.bi.nao_cart))
-        from terachem import intbox
+        from terachem_box import intbox
 
         intbox.overlap(s)
         x = canonical_orthogonalize(s, self.opts.xtol)
@@ -144,7 +144,7 @@ class IntegralWrapper:
         w: NDArrayf64,
         grad: NDArrayf64,
     ) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         intbox.overlap_grad(w, grad)
 
@@ -156,7 +156,7 @@ class IntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         fr, lr = scale_full_range, scale_long_range
         omega = _resolve_omega(self.opts, omega)
@@ -173,7 +173,7 @@ class IntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ):
-        from terachem import intbox
+        from terachem_box import intbox
 
         fr, lr = scale_full_range, scale_long_range
         thresp, thredp = self.opts.thre_jk_grad, 0.01 * self.opts.thre_spdp
@@ -197,7 +197,7 @@ class IntegralWrapper:
         *,
         symmetric_density: bool = True,
     ) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         fr, lr = scale_full_range, scale_long_range
         omega = _resolve_omega(self.opts, omega)
@@ -215,7 +215,7 @@ class IntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ):
-        from terachem import intbox
+        from terachem_box import intbox
 
         p1, p2 = density_left, density_right
         fr, lr = scale_full_range, scale_long_range

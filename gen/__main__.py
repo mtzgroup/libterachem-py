@@ -49,7 +49,7 @@ def main():
             write(a.cpp_out / f"{box}.hpp", gen_hpp(box))
         if a.py_out:
             write(a.py_out / f"{box}.pyi", gen_pyi(prefix, fns, kls))
-            py = f"# Generated code. DO NOT EDIT.\nfrom terachem._core.{box} import *\n"
+            py = f"# Generated code. DO NOT EDIT.\nfrom ._core.{box} import *\n"
             write(a.py_out / f"{box}.py", py)
         if a.jl and box in jl_boxes:
             write(a.jl / "cpp" / f"{box}.cpp", gen_jlcxx(box, prefix, fns, kls))

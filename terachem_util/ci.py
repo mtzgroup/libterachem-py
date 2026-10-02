@@ -1,4 +1,4 @@
-from terachem.types.cibox import ActiveSpaceInfo, CIBoxOptions, DavidsonOptions
+from terachem_box.types.cibox import ActiveSpaceInfo, CIBoxOptions, DavidsonOptions
 import numpy as np
 
 from .context import cibox

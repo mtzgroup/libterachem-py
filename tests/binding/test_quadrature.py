@@ -1,4 +1,4 @@
-from terachem import gridbox
+from terachem_box import gridbox
 from terachem_util.basis import BasisInfo
 from terachem_util.context import use
 from terachem_util.grid import atom_quadratures, build_dft_grid

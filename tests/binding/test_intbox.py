@@ -1,4 +1,4 @@
-from terachem import intbox
+from terachem_box import intbox
 from terachem_util.context import use
 from terachem_util.basis import populate_basis_shells
 from terachem_util.units import Bohr

@@ -11,8 +11,8 @@ from contextlib import contextmanager
 import numpy as np
 import pytest
 
-from terachem import gridbox, thcfitbox
-from terachem.types.thcfitbox import (
+from terachem_box import gridbox, thcfitbox
+from terachem_box.types.thcfitbox import (
     THCFitBoxGridPruneMode,
     THCFitBoxMethod,
     THCFitBoxParams,

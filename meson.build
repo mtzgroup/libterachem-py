@@ -34,7 +34,7 @@ box_specs = [
   ['cibox',       'CIBox',       'dcibox.h'],
   ['thcfitbox',   'THCFitBox',   'thcfitbox.h'],
 ]
-# boxes with hand-written bindings in src/types/<box>.cpp and terachem/types/<box>.py
+# boxes with hand-written bindings in src/types/<box>.cpp and terachem_box/types/<box>.py
 type_boxes = ['periodicbox', 'cibox', 'thcfitbox']
 
 box_names = []
@@ -51,7 +51,7 @@ gen_env = {'PYTHONPATH': meson.current_source_dir()}
 gen_argv = [py, '-m', 'gen', tc_inc, gen_specs, '--types', type_boxes]
 gen = run_command(gen_argv,
   '--cpp-out', meson.current_source_dir() / 'src',
-  '--py-out', meson.current_source_dir() / 'terachem',
+  '--py-out', meson.current_source_dir() / 'terachem_box',
   '--print-deps',
   env: gen_env, check: true)
 # Declare configuration dependencies on headers and gen itself.
@@ -86,7 +86,7 @@ foreach t : type_boxes
   ext_sources += 'src/types/' + t + '.cpp'
 endforeach
 
-# terachem/_core.abi3.so
+# terachem_box/_core.abi3.so
 py.extension_module('_core',
   ext_sources,
   include_directories: include_directories('src'),
@@ -96,11 +96,11 @@ py.extension_module('_core',
   link_depends: box_libraries,
   limited_api: '3.12',
   install: true,
-  install_dir: py.get_install_dir() / 'terachem')
+  install_dir: py.get_install_dir() / 'terachem_box')
 
 # --------
 # Packages
 # --------
-foreach pkg : ['tc', 'terachem_util', 'terachem']
+foreach pkg : ['tc', 'terachem_util', 'terachem_box']
   install_subdir(pkg, install_dir: py.get_install_dir(), exclude_directories: ['__pycache__'])
 endforeach

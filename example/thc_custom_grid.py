@@ -4,8 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
-from terachem import gridbox, thcfitbox
-from terachem.types.thcfitbox import THCFitBoxMethod, THCFitBoxParams
+from terachem_box import gridbox, thcfitbox
+from terachem_box.types.thcfitbox import THCFitBoxMethod, THCFitBoxParams
 from terachem_util.context import use, gpubox
 from terachem_util.integral import use_integral, IntOptions
 from terachem_util.data import atomic_radius

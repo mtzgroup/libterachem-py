@@ -55,7 +55,7 @@ class DFIntegralWrapper:
     _fitted_omega: dict[DFMode, float] = field(factory=dict, init=False)
 
     def _fit(self, fr: float, lr: float, omega: float, lr_mode: DFMode) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         if lr and self._fitted_omega.get(lr_mode, omega) != omega:
             raise ValueError("DF omega cannot change within an integral context")
@@ -98,7 +98,7 @@ class DFIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         fr, lr = scale_full_range, scale_long_range
         omega = _resolve_omega(self.opts, omega)
@@ -124,7 +124,7 @@ class DFIntegralWrapper:
         *,
         symmetric_density: bool = True,
     ) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         fr, lr = scale_full_range, scale_long_range
         omega = _resolve_omega(self.opts, omega)
@@ -142,7 +142,7 @@ class DFIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         c1, c2 = orbitals_left, orbitals_right
         fr, lr = scale_full_range, scale_long_range
@@ -170,7 +170,7 @@ class DFIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         p1, p2 = density_left, density_right
         fr, lr = scale_full_range, scale_long_range
@@ -198,7 +198,7 @@ class DFIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         p1, p2 = density_left, density_right
         fr, lr = scale_full_range, scale_long_range
@@ -232,7 +232,7 @@ class DFIntegralWrapper:
         scale_long_range: float = 0.0,
         omega: float = 0.0,
     ) -> None:
-        from terachem import intbox
+        from terachem_box import intbox
 
         c1, c2 = orbitals_left, orbitals_right
         n, nonsym = c1.shape[1], int(c1 is not c2)

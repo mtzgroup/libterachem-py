@@ -2,7 +2,7 @@
 Direct CI, adapted from tests/tests/CIBox/naphthalene_FP64
 """
 
-from terachem import cibox
+from terachem_box import cibox
 from terachem_util.context import use, gpubox
 from terachem_util.integral import IntOptions, use_integral
 from tc.scf.hf import RHFBuilder
@@ -13,7 +13,7 @@ from terachem_util.ci import (
     declare_davidson_options,
     build_integrals,
 )
-from terachem.types.cibox import CiSolveRequest
+from terachem_box.types.cibox import CiSolveRequest
 from terachem_util.system import System
 from terachem_util.linalg import diagonalize_fock
 

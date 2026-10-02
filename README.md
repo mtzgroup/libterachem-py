@@ -39,8 +39,8 @@ pixi run setup
 
 The build system is [meson-python](https://meson-python.readthedocs.io/).
 It reads the TeraChem headers and boxes from `$TeraChem/{include,lib}` (a local TeraChem build, or a `libterachem-py-rt` build dir).
-At configure time it runs the code generator (`gen`), which emits the nanobind sources into `src/` and the Python shims/stubs into `terachem/`.
-Then it compiles `terachem/_core`.
+At configure time it runs the code generator (`gen`), which emits the nanobind sources into `src/` and the Python shims/stubs into `terachem_box/`.
+Then it compiles `terachem_box/_core`.
 The editable install rebuilds on import. Editing `meson.build` (e.g. adding a box), a TeraChem box header, or a `gen` template reconfigures automatically.
 `pixi reinstall libterachem-py` is only needed when switching `$TeraChem` to a different tree.
 
@@ -60,7 +60,7 @@ If it carries hand-written type bindings, also add it to `type_boxes`.
 
 Python side: `gen/util.py:TYPE_CPP2PY`
 
-Extra type definitions go to `terachem/types/{box_name}.pyi`, and need to be registered in `gen/util.py:TYPE_EXTRA`.
+Extra type definitions go to `terachem_box/types/{box_name}.pyi`, and need to be registered in `gen/util.py:TYPE_EXTRA`.
 
 C++ side: `gen/template_cpp.py:_args_transform`, with conversion wrappers defined in `src/util.hpp`
 

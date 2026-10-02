@@ -1,4 +1,4 @@
-from terachem.types.cibox import ActiveSpaceInfo, CIBoxOptions
+from terachem_box.types.cibox import ActiveSpaceInfo, CIBoxOptions
 
 import numpy as np
 from attrs import define
@@ -52,7 +52,7 @@ def ensure_gpubox():
 
 
 def require_single_gpu(feature: str) -> None:
-    from terachem import gpubox
+    from terachem_box import gpubox
 
     if gpubox.GPUBox.num_gp_ustreams() > 1:
         raise NotImplementedError(
@@ -82,7 +82,7 @@ def gpubox(
     mem: int = 128 * 8 * 1024 * 1024,  # 128 MiWords, 1GB
     align: int = 256,
 ) -> TCBox:
-    from terachem import gpubox
+    from terachem_box import gpubox
 
     STARTUP_CALLED = False
 
@@ -111,7 +111,7 @@ def cibox(
     nmo: int,
     cibox_opt: CIBoxOptions,
 ) -> TCBox:
-    from terachem import cibox as tc_cibox
+    from terachem_box import cibox as tc_cibox
 
     def _startup():
         tc_cibox.startup(active_space_info, nmo, cibox_opt)

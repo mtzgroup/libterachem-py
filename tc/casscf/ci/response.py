@@ -1,4 +1,4 @@
-from terachem import cibox
+from terachem_box import cibox
 from terachem_util.typing import NDArrayf64
 
 import numpy as np

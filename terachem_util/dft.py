@@ -1,4 +1,4 @@
-from terachem import dftbox
+from terachem_box import dftbox
 
 import numpy as np
 

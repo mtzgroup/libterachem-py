@@ -2,7 +2,7 @@
 Vanilla fixed-point periodic RHF SCF implemented with TeraChem PeriodicBox
 """
 
-from terachem import periodicbox
+from terachem_box import periodicbox
 from terachem_util.context import use, gpubox
 from terachem_util.basis import populate_basis_shells
 from terachem_util.periodic import setup_periodic_parameters

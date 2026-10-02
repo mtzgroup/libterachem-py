@@ -2,10 +2,11 @@
 !/src/util.hpp
 !/src/types/
 
-/terachem/*
-!/terachem/__init__.py
-!/terachem/__init__.pyi
-!/terachem/types/
+/terachem_box/*
+!/terachem_box/__init__.py
+!/terachem_box/__init__.pyi
+!/terachem_box/py.typed
+!/terachem_box/types/
 
 /subprojects/*
 !/subprojects/*.wrap

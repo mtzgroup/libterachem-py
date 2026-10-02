@@ -20,7 +20,7 @@ def setup_grid(
     )
 
     if isinstance(mol, PeriodicSystem):
-        from terachem import periodicbox
+        from terachem_box import periodicbox
 
         periodicbox.init_atom_centered_grid(
             grid.n_points,
@@ -33,7 +33,7 @@ def setup_grid(
         )
         return PeriodicGridIntegrator(opts)
     else:
-        from terachem import gridbox
+        from terachem_box import gridbox
 
         gridbox.init_molecular_grid(
             grid.n_points,
