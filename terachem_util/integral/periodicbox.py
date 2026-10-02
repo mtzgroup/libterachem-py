@@ -130,7 +130,7 @@ class PeriodicIntegralWrapper:
         from terachem import periodicbox
 
         periodicbox.overlap(s)
-        x = canonical_orthogonalize(s)
+        x = canonical_orthogonalize(s, self.opts.xtol)
         return s, x
 
     def overlap_grad(

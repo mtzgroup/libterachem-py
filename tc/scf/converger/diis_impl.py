@@ -27,20 +27,19 @@ class DIIS[FT: FockLike]:
     error_history: NDArrayf64 = field(init=False)
     B: NDArrayf64 = field(init=False)
     n_fock: int = field(init=False)
-    nao: int = field(init=False)
+    fock_shape: tuple[int, ...] = field(init=False)
 
-    def _init(self, focks: FT):
-        if isinstance(focks, np.ndarray):
-            n_fock, fock = 1, focks
+    def _init(self, focks: FT, errors: FT):
+        if isinstance(focks, np.ndarray) and isinstance(errors, np.ndarray):
+            n_fock, fock, error = 1, focks, errors
         else:
-            n_fock, fock = len(focks), focks[0]  # type: ignore
-        nao = fock.shape[0]
+            n_fock, fock, error = len(focks), focks[0], errors[0]  # type: ignore
         # Fock and error vectors are stored in a circular buffer
-        self.fock_history = np.zeros((self.max_vec, n_fock * nao * nao))
-        self.error_history = np.zeros((self.max_vec, n_fock * nao * nao))
+        self.fock_history = np.zeros((self.max_vec, n_fock * fock.size))
+        self.error_history = np.zeros((self.max_vec, n_fock * error.size))
         self.B = np.zeros((self.max_vec + 1, self.max_vec + 1))
         self.n_fock = n_fock
-        self.nao = nao
+        self.fock_shape = fock.shape
 
     def reset(self):
         self.iteration = -1
@@ -54,7 +53,7 @@ class DIIS[FT: FockLike]:
 
     def add_iteration(self, focks: FT, errors: FT):
         if self.iteration == -1:
-            self._init(focks)
+            self._init(focks, errors)
         self.iteration += 1
         p = self.iteration % self.max_vec
         self.fock_history[p, :] = self._flatten(focks)
@@ -63,8 +62,7 @@ class DIIS[FT: FockLike]:
     def get_latest_dmax(self):
         # max_j |err_p,alpha,j| + |err_p,beta,j|
         err = self.error_history[self.iteration % self.max_vec, :]
-        nao2 = self.nao * self.nao
-        err_sum = sum(np.abs(err[i : i + nao2]) for i in range(0, len(err), nao2))
+        err_sum = np.abs(err.reshape(self.n_fock, -1)).sum(axis=0)
         return float(np.max(err_sum))
 
     def extrapolate_fock(self) -> FT:
@@ -108,9 +106,5 @@ class DIIS[FT: FockLike]:
 
     def _unflatten(self, buf: NDArrayf64) -> FT:
         if self.n_fock == 1:
-            return buf.reshape(self.nao, self.nao)  # type: ignore
-        nao2 = self.nao * self.nao
-        return [
-            buf[i : i + nao2].reshape(self.nao, self.nao)
-            for i in range(0, len(buf), nao2)
-        ]  # type: ignore
+            return buf.reshape(self.fock_shape)  # type: ignore
+        return list(buf.reshape(self.n_fock, *self.fock_shape))  # type: ignore

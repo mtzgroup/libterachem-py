@@ -200,7 +200,7 @@ class ROHFConverter:
     ) -> NDArrayf64:
         """Build Roothaan effective Fock from spin Focks."""
         ndocc, nopen = nocc
-        nbf = c.shape[0]
+        nmo = c.shape[1]
 
         # Transform to MO basis
         fa_mo = c.T @ fa @ c
@@ -212,7 +212,7 @@ class ROHFConverter:
         if nopen > 0:
             d0, d1 = 0, ndocc
             s0, s1 = ndocc, ndocc + nopen
-            v0, v1 = ndocc + nopen, nbf
+            v0, v1 = ndocc + nopen, nmo
 
             # docc <-> socc blocks from Fb
             feff_mo[d0:d1, s0:s1] = fb_mo[d0:d1, s0:s1]

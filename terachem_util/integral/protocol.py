@@ -27,6 +27,10 @@ def thre_all_or(default: float, *, scale: float = 1.0):
 class IntOptions:
     thre_all: float | None = None
     pq_thre: float = thre_all_or(1e-15, scale=0.01)
+    xtol: float = 1e-4
+    omega: float | None = None
+    grid_type: int = 1
+    # Below are TeraChem kernel thresholds.
     w_thre: float = thre_all_or(1e-11)
     thre_oe: float = thre_all_or(1e-12, scale=0.1)
     thre_j: float = thre_all_or(1e-11)
@@ -35,8 +39,6 @@ class IntOptions:
     thre_jk_grad: float = thre_all_or(1e-11)
     thre_spdp: float = 1e-5
     thre_mmecp: float = 1e-5
-    omega: float | None = None
-    grid_type: int = 1
 
     def double(self) -> Self:
         return evolve(self, thre_spdp=min(self.thre_j, self.thre_k))

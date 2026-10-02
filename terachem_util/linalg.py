@@ -5,15 +5,28 @@ from numpy.typing import NDArray
 from .typing import NDArrayf64, FockLike
 
 import importlib.util
+import logging
+
+logger = logging.getLogger(__name__)
 
 HAS_CUPY = importlib.util.find_spec("cupy") is not None
 N_EIGH_GPU = 128 if HAS_CUPY else np.inf
 
 
-def canonical_orthogonalize[T: np.floating](s: NDArray[T]) -> NDArray[T]:
-    """Compute the canonical orthogonalizer X from overlap matrix S."""
+def canonical_orthogonalize[T: np.floating](
+    s: NDArray[T], xtol: float = 0.0
+) -> NDArray[T]:
+    """Compute the canonical orthogonalizer X (nao x nmo) from overlap matrix S,
+    dropping eigenvectors of S with eigenvalues below `xtol`.
+    """
     w, Q = eigh_maybe_gpu(s)
-    return (Q * (w**-0.5)).astype(s.dtype)
+    keep = w >= xtol
+    if n_drop := len(w) - int(keep.sum()):
+        logger.warning(
+            f"{n_drop} of {len(w)} overlap eigenvalues are below xtol = {xtol:.1e};"
+            " removing the linearly dependent combinations"
+        )
+    return (Q[:, keep] * (w[keep] ** -0.5)).astype(s.dtype)
 
 
 def diagonalize_fock(fock: NDArrayf64, x: NDArrayf64) -> tuple[NDArrayf64, NDArrayf64]:

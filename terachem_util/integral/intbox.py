@@ -136,7 +136,7 @@ class IntegralWrapper:
         from terachem import intbox
 
         intbox.overlap(s)
-        x = canonical_orthogonalize(s)
+        x = canonical_orthogonalize(s, self.opts.xtol)
         return s, x
 
     def overlap_grad(
