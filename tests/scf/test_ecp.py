@@ -27,8 +27,8 @@ def test_parse_ecp_local_and_projectors():
     # projectors carry their physical angular momentum, label order notwithstanding
     proj = {b.angl: b for b in na.blocks if not b.is_local}
     assert set(proj) == {0, 1}
-    # first D-UL term: power column 1 -> stored 1 - 2 = -1
-    assert local[0].powers[0] == -1
+    # first D-UL term: power column 1
+    assert local[0].powers[0] == 1
     assert local[0].exps[0] == pytest.approx(175.5502590)
     assert local[0].coeffs[0] == pytest.approx(-10.0)
 

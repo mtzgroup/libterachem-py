@@ -17,7 +17,7 @@ ECP_ANGL_TYPES = 5
 class ECPBlock:
     """One radial channel of an atom's effective core potential.
 
-    `powers` are already offset to the exponent IntBox expects (file column - 2).
+    Term k is `coeffs[k] * r**(powers[k] - 2) * exp(-exps[k] * r**2)`.
     """
 
     is_local: bool
@@ -57,7 +57,7 @@ def parse_ecp(header: str, fh: Iterator[str]) -> AtomECP:
             ECPBlock(
                 is_local=k == 0,
                 angl=max_l if k == 0 else k - 1,
-                powers=rows[:, 0].astype(np.intp) - 2,
+                powers=rows[:, 0].astype(np.intp),
                 exps=rows[:, 1],
                 coeffs=rows[:, 2],
             )
@@ -82,4 +82,5 @@ def initialize_ecp(box: ECPInitializer, present: list[tuple[int, AtomECP]]) -> N
     for center, atom_ecp in present:
         for blk in atom_ecp.blocks:
             for power, exp, coeff in zip(blk.powers, blk.exps, blk.coeffs):
-                box.init_ecp(blk.is_local, blk.angl, center, int(power), exp, coeff)
+                # IntBox takes the bare radial exponent
+                box.init_ecp(blk.is_local, blk.angl, center, int(power) - 2, exp, coeff)
