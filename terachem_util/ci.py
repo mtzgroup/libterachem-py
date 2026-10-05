@@ -2,11 +2,11 @@ from terachem_box.types.cibox import ActiveSpaceInfo, CIBoxOptions, DavidsonOpti
 import numpy as np
 
 from .context import cibox
-from .integral import IntWrapper
+from .integral import IntWrapper, k_fock_maybe_mo
 from .typing import NDArrayf64
 
 from contextlib import contextmanager
-from typing import Generator
+from collections.abc import Generator
 
 __all__ = [
     "cibox",
@@ -108,7 +108,7 @@ def compute_h_frz_and_e_core(
     # Two-electron contribution from frozen core in AO basis: F_core = J(D) - 0.5 K(D)
     F_core_ao = np.zeros((nao, nao), dtype=np.float64)
     intw.j_fock(D, F_core_ao, 1.0)
-    intw.k_fock(D, F_core_ao, -0.5, symmetric_density=True)
+    k_fock_maybe_mo(intw, D, C_closed * np.sqrt(2.0), F_core_ao, -0.5)
 
     # Transform to MO basis: X_MO = C^T X_AO C
     CT = C_mo.T

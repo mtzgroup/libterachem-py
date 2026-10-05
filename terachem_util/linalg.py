@@ -45,6 +45,20 @@ def gram[T: FockLike](g: T) -> T:
     return tuple(x @ x.T for x in g)  # type: ignore
 
 
+def factor_symmetric(
+    a: NDArrayf64, tol: float = 1e-12
+) -> tuple[NDArrayf64, NDArrayf64]:
+    """Factor symmetric a as L Rᵀ, dropping eigenvalues with |w| <= tol.
+    R is L exactly when there is no significant negative eigenvalue.
+    """
+    w, v = eigh_maybe_gpu(a)
+    keep = np.abs(w) > tol
+    w, left = w[keep], v[:, keep] * np.sqrt(np.abs(w[keep]))
+    if (w > 0).all():
+        return left, left
+    return left, left * np.sign(w)
+
+
 def eigh_maybe_gpu[T: np.floating](
     a: NDArray[T], overwrite_a: bool = False
 ) -> tuple[NDArray[T], NDArray[T]]:

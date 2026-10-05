@@ -233,10 +233,10 @@ def spy_mo(name, calls):
     def spy(intw):
         inner = getattr(intw, name)
 
-        def mo(orbitals, *args):
-            calls.append(orbitals.shape[1])
-            inner(orbitals, *args)
+        def mo(left, right, *args):
+            calls.append((left is right, left.shape[1]))
+            inner(left, right, *args)
 
-        yield evolve(intw, **{name: mo})
+        yield intw if inner is None else evolve(intw, **{name: mo})
 
     return spy

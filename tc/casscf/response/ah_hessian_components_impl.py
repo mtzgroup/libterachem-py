@@ -148,7 +148,7 @@ def build_orbital_sigma_matvec_from_components(
     jk_cache: tuple["JKCache", "JKCache"],
 ) -> Callable[[NDArrayf64], NDArrayf64]:
     opdm = components.opdm
-    na, nmo = mo.n_active, mo.nmo
+    nc, na, nmo = mo.n_closed, mo.n_active, mo.nmo
     layout = OrbitalStepLayout.from_mo(mo)
 
     gm = (2.0 * np.eye(na, dtype=np.float64) - opdm) if na > 0 else np.zeros((0, 0))
@@ -160,24 +160,18 @@ def build_orbital_sigma_matvec_from_components(
         lit, lia, lta = OrbitalStepBlocks(x, layout)
         lit_flat, lta_flat = lit.ravel(), lta.ravel()
 
-        l_mo = np.zeros((nmo, nmo), dtype=np.float64)
-        l_mo[clsd, virt] = lia
-        l_mo[virt, clsd] = lia.T
-        ld_mo = np.zeros((nmo, nmo), dtype=np.float64)
-        ld_mo[clsd, virt] = 2.0 * lia
-        ld_mo[virt, clsd] = 2.0 * lia.T
-        litm = lit @ gm
-        ld_mo[clsd, acti] = litm
-        ld_mo[acti, clsd] = litm.T
-        ltam = opdm @ lta
-        ld_mo[acti, virt] = ltam
-        ld_mo[virt, acti] = ltam.T
+        l_upper = np.zeros((nmo, nmo), dtype=np.float64)
+        l_upper[clsd, virt] = lia
+        ld_upper = np.zeros((nmo, nmo), dtype=np.float64)
+        ld_upper[clsd, virt] = 2.0 * lia
+        ld_upper[clsd, acti] = lit @ gm
+        ld_upper[acti, virt] = opdm @ lta
 
         jmg, kmg = _jk_mo_from_trial_density_incremental(
-            intw, mo_coeff, l_mo, jk_cache_l
+            intw, mo_coeff, l_upper, nc, jk_cache_l
         )
         jia, kia = _jk_mo_from_trial_density_incremental(
-            intw, mo_coeff, ld_mo, jk_cache_ld
+            intw, mo_coeff, ld_upper, nc + na, jk_cache_ld
         )
 
         x_out = OrbitalStepBlocks.allocate(layout)
@@ -241,13 +235,22 @@ def _build_orbital_preconditioner_diag(
 def _jk_mo_from_trial_density_incremental(
     intw: IntWrapper,
     mo_coeff: NDArrayf64,
-    l_mo: NDArrayf64,
+    u_mo: NDArrayf64,
+    n_occ: int,
     cache: "JKCache",
 ) -> tuple[NDArrayf64, NDArrayf64]:
-    d_ao = mo_coeff @ l_mo @ mo_coeff.T
+    d_ao = mo_coeff @ (u_mo + u_mo.T) @ mo_coeff.T
     den, j_ao, k_ao = cache.checkout(d_ao)
     intw.j_fock(den, j_ao, 1.0)
-    intw.k_fock(den, k_ao, -1.0, symmetric_density=True)
+    if intw.k_fock_mo is None:
+        # use incremental cache only for density K
+        intw.k_fock(den, k_ao, -1.0, symmetric_density=True)
+    else:
+        # C (U + Uᵀ) Cᵀ = [C_o, W] [W, C_o]ᵀ with W = C U_oᵀ
+        c_occ = mo_coeff[:, :n_occ]
+        w = mo_coeff @ u_mo[:n_occ].T
+        k_ao = np.zeros_like(d_ao)
+        intw.k_fock_mo(np.hstack([c_occ, w]), np.hstack([w, c_occ]), k_ao, -1.0)
     cache.checkin(d_ao, j_ao, k_ao)
     return mo_coeff.T @ j_ao @ mo_coeff, mo_coeff.T @ k_ao @ mo_coeff
 

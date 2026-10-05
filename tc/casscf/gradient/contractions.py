@@ -4,7 +4,7 @@ from .protocol import (
 )
 from .relaxed_density import RelaxedDensity
 from ..protocol import MOPartition
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntWrapper, k_grad_mo_density
 from terachem_util.typing import NDArrayf64
 
 import numpy as np
@@ -156,37 +156,24 @@ def build_exchange_gradient(
     target_active_full[active, active] = density.target_rdms.opdm
     ci_response_full = density.ci_response_full_opdm
 
-    leading_full_ao = transform_mo_density(
-        mo_coeff,
-        density.target_full_opdm + ci_response_full,
+    k_grad_mo_density(
+        intw, density.target_full_opdm + ci_response_full, mo_coeff, grad, -0.5
     )
-    leading_active_ao = transform_mo_density(
-        mo_coeff,
-        target_active_full + ci_response_full,
-    )
-    intw.k_grad(leading_full_ao, leading_full_ao, grad, True, -0.5)
-    intw.k_grad(leading_active_ao, leading_active_ao, grad, True, 0.5)
+    k_grad_mo_density(intw, target_active_full + ci_response_full, mo_coeff, grad, 0.5)
 
     dt = density.orbital_response_opdm
     dsa = density.state_average_full_opdm
     dsaa = density.state_average_active_full_opdm
     dta = density.orbital_response_sa_opdm
 
+    # K_A,B + K_B,A = (K_A+B,A+B - K_A-B,A-B) / 2
     if np.linalg.norm(dt) > 0.0 and np.linalg.norm(dsa) > 0.0:
-        dt_ao = transform_mo_density(mo_coeff, dt)
-        dsa_ao = transform_mo_density(mo_coeff, dsa)
-        # K_A,B + K_B,A = (K_A+B,A+B - K_A-B,A-B) / 2
-        denp, denm = dt_ao + dsa_ao, dt_ao - dsa_ao
-        intw.k_grad(denp, denp, grad, True, -0.25)
-        intw.k_grad(denm, denm, grad, True, 0.25)
+        k_grad_mo_density(intw, dt + dsa, mo_coeff, grad, -0.25)
+        k_grad_mo_density(intw, dt - dsa, mo_coeff, grad, 0.25)
 
     if np.linalg.norm(dta) > 0.0 and np.linalg.norm(dsaa) > 0.0:
-        dta_ao = transform_mo_density(mo_coeff, dta)
-        dsaa_ao = transform_mo_density(mo_coeff, dsaa)
-        # K_A,B + K_B,A = (K_A+B,A+B - K_A-B,A-B) / 2
-        denp, denm = dta_ao + dsaa_ao, dta_ao - dsaa_ao
-        intw.k_grad(denp, denp, grad, True, 0.25)
-        intw.k_grad(denm, denm, grad, True, -0.25)
+        k_grad_mo_density(intw, dta + dsaa, mo_coeff, grad, 0.25)
+        k_grad_mo_density(intw, dta - dsaa, mo_coeff, grad, -0.25)
 
     return grad
 

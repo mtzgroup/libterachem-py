@@ -3,7 +3,7 @@ from .relaxed_density import RelaxedDensity
 from ..orbital_response import build_kappa_from_step
 from ..protocol import CASSCFResult, MOPartition
 from ..response.reference_intermediates import KtupqCache, ReferenceStateIntermediates
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntWrapper, k_fock_mo_density
 from terachem_util.typing import NDArrayf64
 
 import numpy as np
@@ -123,5 +123,5 @@ def _build_mo_jk(
     j_ao = np.zeros_like(density_ao)
     k_ao = np.zeros_like(density_ao)
     intw.j_fock(density_ao, j_ao, 1.0)
-    intw.k_fock(density_ao, k_ao, -1.0, symmetric_density=True)
+    k_fock_mo_density(intw, density_mo, mo_coeff, k_ao, -1.0)
     return mo_coeff.T @ j_ao @ mo_coeff, mo_coeff.T @ k_ao @ mo_coeff

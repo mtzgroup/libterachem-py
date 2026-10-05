@@ -11,6 +11,7 @@ from .protocol import (
 from ..context import ensure_gpubox
 from ..system import System, PeriodicSystem
 from ..basis import BasisInfo, BasisSpec, BasisSpecLike, MAX_ANGMOM_AUX
+from ..linalg import factor_symmetric
 from ..typing import NDArrayf64
 
 from contextlib import contextmanager, ExitStack
@@ -87,3 +88,42 @@ def k_grad_maybe_mo(
         intw.k_grad_mo(orbitals, orbitals, grad, fr, lr, omega)
     else:
         intw.k_grad(den, den, grad, True, fr, lr, omega)
+
+
+def k_fock_mo_density(
+    intw: IntWrapper,
+    den_mo: NDArrayf64,
+    mo_coeff: NDArrayf64,
+    fock: NDArrayf64,
+    fr: float,
+    lr: float = 0.0,
+    omega: float = 0.0,
+) -> None:
+    if intw.k_fock_mo is not None:
+        intw.k_fock_mo(*_ao_factors(den_mo, mo_coeff), fock, fr, lr, omega)
+    else:
+        intw.k_fock(mo_coeff @ den_mo @ mo_coeff.T, fock, fr, lr, omega)
+
+
+def k_grad_mo_density(
+    intw: IntWrapper,
+    den_mo: NDArrayf64,
+    mo_coeff: NDArrayf64,
+    grad: NDArrayf64,
+    fr: float,
+    lr: float = 0.0,
+    omega: float = 0.0,
+) -> None:
+    if intw.k_grad_mo is not None:
+        intw.k_grad_mo(*_ao_factors(den_mo, mo_coeff), grad, fr, lr, omega)
+    else:
+        den = mo_coeff @ den_mo @ mo_coeff.T
+        intw.k_grad(den, den, grad, True, fr, lr, omega)
+
+
+def _ao_factors(
+    den_mo: NDArrayf64, mo_coeff: NDArrayf64
+) -> tuple[NDArrayf64, NDArrayf64]:
+    left, right = factor_symmetric(den_mo)
+    c_left = mo_coeff @ left
+    return c_left, c_left if right is left else mo_coeff @ right

@@ -4,6 +4,8 @@ from .integral import (
     stack_layers,
     k_fock_maybe_mo,
     k_grad_maybe_mo,
+    k_fock_mo_density,
+    k_grad_mo_density,
 )
 from .dftbox import use_dft
 from .intbox_df import use_df_for
@@ -38,4 +40,6 @@ __all__ = [
     "stack_layers",
     "k_fock_maybe_mo",
     "k_grad_maybe_mo",
+    "k_fock_mo_density",
+    "k_grad_mo_density",
 ]

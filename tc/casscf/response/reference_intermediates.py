@@ -1,6 +1,6 @@
 from ..integrals import CASSCFIntegrals
 from ..protocol import MOPartition
-from terachem_util.integral import IntWrapper
+from terachem_util.integral import IntWrapper, k_fock_mo_density
 from terachem_util.typing import NDArrayf64
 
 import numpy as np
@@ -126,10 +126,8 @@ def _build_reference_g_pq_direct(
 ) -> NDArrayf64:
     nao = mo_coeff.shape[0]
     active = mo.space[1]
-    c_active = mo_coeff[:, active]
-    d_active = c_active @ opdm @ c_active.T
     exchange = np.zeros((nao, nao), dtype=np.float64)
-    intw.k_fock(d_active, exchange, -1.0, symmetric_density=True)
+    k_fock_mo_density(intw, opdm, mo_coeff[:, active], exchange, -1.0)
 
     gij_vec = opdm.reshape((mo.n_active * mo.n_active,))
     d_aux = exchange.reshape((nao * nao,)) + 2.0 * (v_tumn.T @ gij_vec)
@@ -163,30 +161,40 @@ def _build_full_active_pair_jk_tensors(
     v_tumn = v_tumn.reshape((n_active, n_active, nao, nao))
 
     v_tupq = np.empty((n_active, n_active, nmo, nmo), dtype=np.float64)
-    c_active_prev, k_tupq = ktupq_cache.checkout(n_active, nao)
+    k_fock_mo = intw.k_fock_mo
+    if k_fock_mo is None:
+        # use incremental cache only for density K
+        c_active_prev, k_tupq = ktupq_cache.checkout(n_active, nmo)
+    else:
+        c_active_prev = None
+        k_tupq = np.zeros((n_active, n_active, nmo, nmo), dtype=np.float64)
     d = np.empty((nao, nao), dtype=np.float64)
     k = np.empty((nao, nao), dtype=np.float64)
 
     for t in range(n_active):
-        ct = c_active[:, t]
+        ct = c_active[:, t : t + 1]
         for u in range(t, n_active):
-            cu = c_active[:, u]
-            np.multiply.outer(ct, cu, out=d)
-            if c_active_prev is not None:
-                d -= np.outer(c_active_prev[:, t], c_active_prev[:, u])
+            cu = ct if u == t else c_active[:, u : u + 1]
 
             j = v_tumn[t, u]
             v_tupq[t, u] = mo_coeff.T @ j @ mo_coeff
 
             k.fill(0.0)
-            intw.k_fock(d, k, -1.0, symmetric_density=(t == u))
+            if k_fock_mo is None:
+                np.matmul(ct, cu.T, out=d)
+                if c_active_prev is not None:
+                    d -= np.outer(c_active_prev[:, t], c_active_prev[:, u])
+                intw.k_fock(d, k, -1.0, symmetric_density=(t == u))
+            else:
+                k_fock_mo(ct, cu, k, -1.0)
             k_tupq[t, u] += mo_coeff.T @ k @ mo_coeff
 
     ts, us = np.triu_indices(n_active, k=1)
     v_tupq[us, ts] = v_tupq[ts, us]
     k_tupq[us, ts] = k_tupq[ts, us].transpose(0, 2, 1)
 
-    ktupq_cache.checkin(c_active, k_tupq)
+    if k_fock_mo is None:
+        ktupq_cache.checkin(c_active, k_tupq)
     return v_tupq, k_tupq
 
 
@@ -214,11 +222,11 @@ class KtupqCache:
     call_count: int = 0
     ck: tuple[NDArrayf64, NDArrayf64] | None = None
 
-    def checkout(self, n_active: int, nao: int) -> tuple[NDArrayf64 | None, NDArrayf64]:
+    def checkout(self, n_active: int, nmo: int) -> tuple[NDArrayf64 | None, NDArrayf64]:
         if self.call_count % self.reset_interval == 0:
             self.ck = None
         if self.ck is None:
-            return None, np.zeros((n_active, n_active, nao, nao), dtype=np.float64)
+            return None, np.zeros((n_active, n_active, nmo, nmo), dtype=np.float64)
         return self.ck
 
     def checkin(self, c_active: NDArrayf64, k_tupq: NDArrayf64):
