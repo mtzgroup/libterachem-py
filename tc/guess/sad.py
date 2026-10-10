@@ -134,8 +134,12 @@ def nearest_valid_atomic_multiplicity(atom_symbol: str, charge: int) -> int:
 
 @contextmanager
 def suppress_scf_logger():
-    scf_logger = logging.getLogger("tc.scf.scf")
-    scf_logger_level = scf_logger.level
-    scf_logger.setLevel(logging.WARNING)
-    yield
-    scf_logger.setLevel(scf_logger_level)
+    logger_tc, logger_util = logging.getLogger("tc"), logging.getLogger("terachem_util")
+    logger_tc_level, logger_util_level = logger_tc.level, logger_util.level
+    logger_tc.setLevel(logging.WARNING)
+    logger_util.setLevel(logging.WARNING)
+    try:
+        yield
+    finally:
+        logger_tc.setLevel(logger_tc_level)
+        logger_util.setLevel(logger_util_level)
