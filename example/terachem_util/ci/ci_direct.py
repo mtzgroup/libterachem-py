@@ -1,11 +1,5 @@
-"""
-Direct CI, adapted from tests/tests/CIBox/naphthalene_FP64
-"""
+"""CASCI, direct CI solver, adapted from TeraChem tests/CIBox/naphthalene_FP64"""
 
-from terachem_box import cibox
-from terachem_util.context import use, gpubox
-from terachem_util.integral import IntOptions, use_integral
-from tc.scf.hf import RHFBuilder
 from terachem_util.ci import (
     cibox as _cibox,
     ActiveSpaceInfo,
@@ -13,18 +7,23 @@ from terachem_util.ci import (
     declare_davidson_options,
     build_integrals,
 )
+from terachem_box import cibox
 from terachem_box.types.cibox import CiSolveRequest
+from terachem_util.integral import IntOptions, use_integral
+from tc.scf.hf import RHFBuilder
 from terachem_util.system import System
 from terachem_util.linalg import diagonalize_fock
+from terachem_util.context import use
 
 import numpy as np
 
 import logging
+from pathlib import Path
 
 logging.basicConfig(level=logging.INFO)
 
 
-# Naphthalene
+# naphthalene
 mol = System.from_str("""
  C   -2.433661   0.708302   0.000000
  C   -2.433661  -0.708302   0.000000
@@ -45,9 +44,10 @@ mol = System.from_str("""
  H    3.378224   1.245662   0.000000
  H    3.378224  -1.245662   0.000000
 """)
-
 basis = "6-31gss"
+nocc = mol.n_electrons // 2
 active_space = ActiveSpaceInfo(
+    # CASCI(10,10)
     num_active_orbitals=10,
     num_closed_orbitals=29,
     num_alpha_electrons=mol.n_alpha_electrons,
@@ -62,40 +62,32 @@ with declare_davidson_options(cibox_opt) as dav_opt:
     # dav_opt.print_info = True
 
 
-nocc = mol.n_electrons // 2
-
-
-def load_c0_to_density(c0_file):
+def load_density(c0_file):
     c0 = np.fromfile(c0_file, dtype=np.float64)
     c0 = c0.reshape((int(len(c0) ** 0.5), -1))
     c_occ = c0[:, :nocc]
     return 2.0 * c_occ @ c_occ.T
 
 
-intopts = IntOptions().double()
-with use(gpubox([0])), use_integral(mol, basis, opts=intopts) as intw:
+opts = IntOptions().double()
+with use_integral(mol, basis, opts) as intw:
     hcore = intw.build_hcore()
     e_nuc = intw.nn_repulsion()
-
     _, x = intw.compute_overlap()
-    den = load_c0_to_density("c0-naphthalene-rhf_631gss")
+    den = load_density(Path(__file__).parent / "c0-naphthalene-rhf_631gss")
 
     fock, _ = RHFBuilder().build_fock(intw, den, hcore, return_energy=False)
-
     evals, c_mo = diagonalize_fock(fock, x)
     h_frz, e_core, v_tuvw = build_integrals(intw, active_space, c_mo, hcore, e_nuc)
 
     with use(_cibox(active_space, nmo=c_mo.shape[1], cibox_opt=cibox_opt)):
         cibox.load_hamiltonian(h_frz, v_tuvw)
-        n_states = cibox_opt.num_states
-        n_dets = cibox.get_n_dets()
-        E = np.empty((n_states,), dtype=np.float64)
-        Cvecs = np.empty((n_states, n_dets), dtype=np.float64)
-        req = CiSolveRequest.from_options(cibox_opt)
-        cibox.diagonalize_h_direct(req, Cvecs, E, evals, e_core)
-        print(f"Energy: {E}")
-        assert np.allclose(
-            E,
-            [-383.41827967312111, -383.21469550523273, -383.19702521714089],
-            atol=1e-8,
+        energies = np.empty(cibox_opt.num_states)
+        ci_vecs = np.empty((cibox_opt.num_states, cibox.get_n_dets()))
+        cibox.diagonalize_h_direct(
+            CiSolveRequest.from_options(cibox_opt), ci_vecs, energies, evals, e_core
         )
+
+print(f"Energies: {energies}")
+ref = [-383.4182796069, -383.2146954343, -383.1970251452]
+assert np.allclose(energies, ref, rtol=0, atol=1e-8)

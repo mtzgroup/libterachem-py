@@ -3,16 +3,23 @@ import subprocess
 import sys
 from pathlib import Path
 
-SKIP_EXAMPLES = {"pyscf_casscf_jk.py"}
+EXAMPLE_DIR = Path(__file__).parent.parent / "example"
+SKIP_EXAMPLES = ["terachem_util/pyscf/casscf_jk.py"]
 
 
 def get_example_files():
-    example_dir = Path(__file__).parent.parent / "example"
     return [
-        pytest.param(f, id=f.name)
-        for f in example_dir.glob("*.py")
-        if f.name not in SKIP_EXAMPLES
+        pytest.param(f, id=tid)
+        for f in sorted(EXAMPLE_DIR.rglob("*.py"))
+        if (tid := f.relative_to(EXAMPLE_DIR).as_posix()) not in SKIP_EXAMPLES
     ]
+
+
+@pytest.fixture(scope="module", autouse=True)
+def release_gpu_cache():
+    # Free up GPU memory for child processes.
+    if (cupy := sys.modules.get("cupy")) is not None:
+        cupy.get_default_memory_pool().free_all_blocks()
 
 
 @pytest.mark.parametrize("example_file", get_example_files())
@@ -23,6 +30,7 @@ def test_example(example_file):
         capture_output=True,
         text=True,
         timeout=300,
+        check=False,
     )
     if result.returncode == 0:
         return

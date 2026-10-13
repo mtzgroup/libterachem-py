@@ -7,7 +7,7 @@ from .integral import (
     k_fock_mo_density,
     k_grad_mo_density,
 )
-from .dftbox import use_dft
+from .dftbox import use_dft, use_xc_grid
 from .intbox_df import use_df_for
 from .thcfitbox import use_thc_for
 from .protocol import (
@@ -25,6 +25,7 @@ from .protocol import (
 __all__ = [
     "use_integral",
     "use_dft",
+    "use_xc_grid",
     "use_df_for",
     "use_thc_for",
     "JKTerms",
