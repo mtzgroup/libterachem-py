@@ -139,12 +139,13 @@ class CASSCF:
             logger.info(tab.sprint())
 
             converged = cr.converged
-            if converged:
+            if converged or cycle == self.max_macro_iter:
                 break
 
             runtime = evolve(runtime, mo_coeff=cr.mo_coeff)
             energy_prev = sa_energy
-        else:
+
+        if not converged:
             logger.warning(
                 f"CASSCF did not converge after {self.max_macro_iter} macro iterations"
             )
