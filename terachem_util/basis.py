@@ -23,6 +23,20 @@ MAX_ANGMOM_AO = 3 if environ.get("COMPILE_INCLUDE_F", "") else 2
 # Aux basis: up to g by default; up to h when COMPILE_INCLUDE_F=1
 MAX_ANGMOM_AUX = 5 if environ.get("COMPILE_INCLUDE_F", "") else 4
 
+# TeraChem init.cpp Cartesian AO order within a shell, as (x, y, z) powers.
+# fmt: off
+CARTESIAN_POWERS = {
+    0: [(0, 0, 0)],
+    1: [(1, 0, 0), (0, 1, 0), (0, 0, 1)],
+    2: [(1, 1, 0), (1, 0, 1), (0, 1, 1), (2, 0, 0), (0, 2, 0), (0, 0, 2)],
+    3: [
+        (1, 1, 1),
+        (2, 1, 0), (1, 2, 0), (2, 0, 1), (0, 2, 1), (1, 0, 2), (0, 1, 2),
+        (3, 0, 0), (0, 3, 0), (0, 0, 3),
+    ],
+}
+# fmt: on
+
 
 @define
 class AtomBasis:

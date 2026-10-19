@@ -118,8 +118,9 @@ def atomic_density(
     with suppress_scf_logger():
         r = scf.run()
     da, db = r.den
-    da = spherical_average_sad_cart(da, scf.intw.bi)
-    db = spherical_average_sad_cart(db, scf.intw.bi)
+    shells = scf.intw.bi.ranges_atom_cart[0]
+    da = spherical_average_sad_cart(da, shells)
+    db = spherical_average_sad_cart(db, shells)
     return da, db
 
 

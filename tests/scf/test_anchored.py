@@ -19,11 +19,11 @@ BASIS = ("cc-pvdz", "cc-pvdz-ri")
 ANCHORED_CASES = dict(
     #             mol,   method,                            grid,                       energy
     # exact -76.0273238612, plain THC +3.4e-2
-    rhf_rdvr    =(WATER, rhf,                               rdvr_grid("cc-pvdz-rdvr3"), -76.0271095517),
+    rhf_rdvr    =(WATER, rhf,                               rdvr_grid("cc-pvdz-rdvr3"), -76.0271099639),
     # exact -76.4204550736, plain THC -2.0e-3
-    rks_b3lyp   =(WATER, lambda: rks(functional("b3lyp")),  dft_grid(0),                -76.4204904270),
+    rks_b3lyp   =(WATER, lambda: rks(functional("b3lyp")),  dft_grid(0),                -76.4204904519),
     # exact -149.6308664177, plain THC -1.5e-3
-    uhf         =(O2,    uhf,                               dft_grid(0),                -149.6307341619),
+    uhf         =(O2,    uhf,                               dft_grid(0),                -149.6307339318),
 )
 # fmt: on
 
