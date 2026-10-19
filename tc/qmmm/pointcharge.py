@@ -20,7 +20,7 @@ class PointCharge:
     "whether to include NN self-interaction of the point charges."
     _mmgrad: NDArrayf64 | None = field(init=False, default=None)
 
-    def _hook_scf_preloop(self, intw: IntWrapper, pre: PreSCFData) -> None:
+    def _hook_scf_postcore(self, intw: IntWrapper, pre: PreSCFData) -> None:
         e_nuc_pc = self.fock(intw, pre.hcore)
         pre.e_nuc += e_nuc_pc
 

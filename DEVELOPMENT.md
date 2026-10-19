@@ -81,5 +81,5 @@ Hooks extend a method for additional corrections or instrumentation by invoking 
 `tc/*/hook.py` defines the hook protocols (`_hook_*`) for each method.
 `__attrs_post_init__` of a method defines which objects passed to the method can register hooks.
 A few examples of internal hook usage:
-- `tc.qmmm.PointCharge` modifies Hcore in `_hook_scf_preloop`.
+- `tc.qmmm.PointCharge` modifies Hcore in `_hook_scf_postcore`.
 - `tc.scf.converger.diis.DIIS` registers "DIIS error" tabulator column in `_hook_scf_prerun`.

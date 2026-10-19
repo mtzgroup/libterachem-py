@@ -93,6 +93,18 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         )
         self._hooks.hook_scf_prerun(tab)
         intw = self.intw
+        e_nuc = intw.nn_repulsion()
+        hcore = intw.build_hcore()
+        s, x = intw.compute_overlap()
+        pre = PreSCFData(e_nuc, hcore, s, x)
+        self._hooks.hook_scf_postcore(intw, pre)
+
+        self.method.resolve_occupation(*intw.bi.valence_spin(self.mol))
+        if isinstance(self.guess_fn, GuessIntFn):
+            guess = self.guess_fn.guess_int(intw, pre, self.method)
+        assert guess is not None
+        self._hooks.hook_scf_postguess(intw, pre, guess)
+
         if self.incremental or (
             self.incremental is None and not has_diffuse_functions(intw.bi)
         ):
@@ -100,16 +112,6 @@ class SCF[FockT: FockLike, EffFockT: FockLike]:
         if self.timing:
             intw = timed_integrals(intw, tab, self.method)
 
-        e_nuc = intw.nn_repulsion()
-        hcore = intw.build_hcore()
-        s, x = intw.compute_overlap()
-        pre = PreSCFData(e_nuc, hcore, s, x)
-        self._hooks.hook_scf_preloop(intw, pre)
-
-        self.method.resolve_occupation(*intw.bi.valence_spin(self.mol))
-        if isinstance(self.guess_fn, GuessIntFn):
-            guess = self.guess_fn.guess_int(intw, pre, self.method)
-        assert guess is not None
         den, orbitals = guess, None
         self.converger.reset()
         ctx = SCFContext(method=self.method, s=pre.s, x=pre.x)

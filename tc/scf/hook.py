@@ -32,11 +32,21 @@ class WithHookSCFPrerun(Protocol):
 
 
 @runtime_checkable
-class WithHookSCFPreloop(Protocol):
-    def _hook_scf_preloop(
+class WithHookSCFPostcore(Protocol):
+    def _hook_scf_postcore(
         self,
         intw: IntWrapper,
         pre: PreSCFData,
+    ) -> None: ...
+
+
+@runtime_checkable
+class WithHookSCFPostguess(Protocol):
+    def _hook_scf_postguess(
+        self,
+        intw: IntWrapper,
+        pre: PreSCFData,
+        guess: FockLike,
     ) -> None: ...
 
 
@@ -69,7 +79,8 @@ class WithHookGradientPostrun(Protocol):
 class HookRegistry:
     _scf_prepare: list[WithHookSCFPrepare] = Factory(list)
     _scf_prerun: list[WithHookSCFPrerun] = Factory(list)
-    _scf_preloop: list[WithHookSCFPreloop] = Factory(list)
+    _scf_postcore: list[WithHookSCFPostcore] = Factory(list)
+    _scf_postguess: list[WithHookSCFPostguess] = Factory(list)
     _scf_poststep: list[WithHookSCFPoststep] = Factory(list)
     _scf_postrun: list[WithHookSCFPostrun] = Factory(list)
     _gradient_postrun: list[WithHookGradientPostrun] = Factory(list)
@@ -79,8 +90,10 @@ class HookRegistry:
             self._scf_prepare.append(hook)
         if isinstance(hook, WithHookSCFPrerun):
             self._scf_prerun.append(hook)
-        if isinstance(hook, WithHookSCFPreloop):
-            self._scf_preloop.append(hook)
+        if isinstance(hook, WithHookSCFPostcore):
+            self._scf_postcore.append(hook)
+        if isinstance(hook, WithHookSCFPostguess):
+            self._scf_postguess.append(hook)
         if isinstance(hook, WithHookSCFPoststep):
             self._scf_poststep.append(hook)
         if isinstance(hook, WithHookSCFPostrun):
@@ -102,13 +115,22 @@ class HookRegistry:
         for hook in self._scf_prerun:
             hook._hook_scf_prerun(tab)
 
-    def hook_scf_preloop(
+    def hook_scf_postcore(
         self,
         intw: IntWrapper,
         pre: PreSCFData,
     ) -> None:
-        for hook in self._scf_preloop:
-            hook._hook_scf_preloop(intw, pre)
+        for hook in self._scf_postcore:
+            hook._hook_scf_postcore(intw, pre)
+
+    def hook_scf_postguess(
+        self,
+        intw: IntWrapper,
+        pre: PreSCFData,
+        guess: FockLike,
+    ) -> None:
+        for hook in self._scf_postguess:
+            hook._hook_scf_postguess(intw, pre, guess)
 
     def hook_scf_poststep(
         self,
