@@ -32,6 +32,7 @@ def use_df_for(terms: JKTerms = "jk", metric_thre: float = 1e-7) -> IntegralLaye
     def use_df(intw: Integrals) -> Iterator[Integrals]:
         assert intw.aux_bi is not None, "density fitting requires an auxiliary basis"
         w = DFIntegralWrapper(intw.opts, metric_thre)
+        intw = evolve(intw, exact=intw) if intw.exact is None else intw
         if "j" in terms:
             intw = evolve(intw, j_fock=w.j_fock, j_grad=w.j_grad)
         if "k" in terms:

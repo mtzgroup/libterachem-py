@@ -1,4 +1,5 @@
 from .protocol import (
+    _Unsupported,
     Integrals,
     IntegralLayer,
     JKTerms,
@@ -37,10 +38,17 @@ def use_thc_for(
             pq_thre=intw.opts.pq_thre,
         )
         w = THCIntegralWrapper(asarray(x), asarray(z))
+        intw = evolve(intw, exact=intw) if intw.exact is None else intw
         if "j" in terms:
-            intw = evolve(intw, j_fock=w.j_fock)
+            intw = evolve(intw, j_fock=w.j_fock, j_grad=_Unsupported("THC j_grad"))
         if "k" in terms:
-            intw = evolve(intw, k_fock=w.k_fock, k_fock_mo=w.k_fock_mo)
+            intw = evolve(
+                intw,
+                k_fock=w.k_fock,
+                k_fock_mo=w.k_fock_mo,
+                k_grad=_Unsupported("THC k_grad"),
+                k_grad_mo=None,
+            )
         yield intw
 
     return use_thc

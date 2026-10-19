@@ -262,6 +262,7 @@ class Integrals:
     xc_grad: XCGrad = _Unsupported("xc_grad")
     uxc_grad: UXCGrad = _Unsupported("uxc_grad")
     grid: GridIntegrator | None = None
+    exact: "Integrals | None" = None
 
 
 type IntWrapper = Integrals

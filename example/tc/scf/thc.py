@@ -1,6 +1,7 @@
 from terachem_util.system import System
 from tc.scf import SCF
 from tc.scf.hf import rhf
+from tc.scf.anchored import AnchoredJK
 from terachem_util.integral import use_thc_for
 from terachem_util.thc import dft_grid
 
@@ -23,8 +24,10 @@ scf = SCF(
     method=rhf(),
     # THC points from a coarse DFT grid (grid 0)
     integral_layers=[use_thc_for(dft_grid(0), "jk")],
+    # Exact J/K at the guess density, for enhanced accuracy
+    external_methods=[AnchoredJK()],
 )
 
 energy = scf.run().energy
 print(f"THC-RHF energy: {energy:.10f}")
-assert np.isclose(energy, -76.0272808363, rtol=0, atol=1e-8)
+assert np.isclose(energy, -76.0263348305, rtol=0, atol=1e-8)

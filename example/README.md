@@ -18,7 +18,7 @@ For integration with external libraries (ASE, pyLibXC, cuEST, ...), see [`tcx` e
 - [`convergence.py`](tc/scf/convergence.py): Convergers, thresholds, and precision
 - [`ecp.py`](tc/scf/ecp.py): Effective core potentials
 - [`density_fitting.py`](tc/scf/density_fitting.py): Density fitting (RI-JK)
-- [`thc.py`](tc/scf/thc.py): Tensor hypercontraction (THC) J/K
+- [`thc.py`](tc/scf/thc.py): Tensor hypercontraction (THC) J/K, anchored at exact J/K of the guess
 
 ### CASSCF
 
