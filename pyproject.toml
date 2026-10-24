@@ -1,6 +1,6 @@
 [build-system]
 build-backend = "mesonpy"
-requires = ["meson-python>=0.17", "meson>=1.3"]
+requires = ["meson-python>=0.17", "meson>=1.10", "attrs", "libclang"]
 
 [project]
 name = "libterachem-py"
@@ -32,7 +32,6 @@ scripts = ["load_env.sh"]
 no-build-isolation = ["libterachem-py"]
 
 [tool.pixi.tasks]
-wheel = "python -m build --wheel --no-isolation"
 precommit_install = "pre-commit install"
 setup = { depends-on = ["precommit_install"] }
 

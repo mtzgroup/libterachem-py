@@ -21,7 +21,6 @@ Then it compiles `terachem_box/_core`.
 The editable install rebuilds on import. Editing `meson.build` (e.g. adding a box), a TeraChem box header, or a `gen` template reconfigures automatically.
 `pixi reinstall libterachem-py` is only needed when switching `$TeraChem` to a different tree.
 
-For packaging, `pixi run wheel` produces a wheel in `dist/`.
 To build the distributable `manylinux`, `abi3` wheel against a `libterachem-py-rt` build dir, run `./build.sh <rt-build-dir>` inside the `mtzgroup/libtcpy-rt-build` image (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ### `LibTeraChem.jl`
