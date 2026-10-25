@@ -10,7 +10,7 @@ from typing import Protocol
 
 
 # Mirrors ECP_ANGL_TYPES in TeraChem's intbox (ecp_basis.h).
-ECP_ANGL_TYPES = 5
+ECP_ANGL_TYPES = 6
 
 
 @define
