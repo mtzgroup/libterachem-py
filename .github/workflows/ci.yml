@@ -49,7 +49,7 @@ jobs:
       # serial, as -rt's build.sh overwrites a global pyproject.toml.
       max-parallel: 1
       matrix:
-        cuda: [12]
+        cuda: [12, 13]
     runs-on: [self-hosted, 2gpus]
     container:
       image: mtzgroup/libtcpy-rt-build:cu${{ matrix.cuda }}
@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cuda: [12]
+        cuda: [12, 13]
     runs-on: [self-hosted, 2gpus]
     container:
       image: mtzgroup/libtcpy-rt-build:cu${{ matrix.cuda }}
