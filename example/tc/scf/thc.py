@@ -4,6 +4,7 @@ from tc.scf.hf import rhf
 from tc.scf.anchored import AnchoredJK
 from terachem_util.integral import use_thc_for
 from terachem_util.thc import dft_grid
+from terachem_util.context import use, gpubox
 
 import numpy as np
 
@@ -28,6 +29,8 @@ scf = SCF(
     external_methods=[AnchoredJK()],
 )
 
-energy = scf.run().energy
+# TODO: THC fitting multi-GPU support
+with use(gpubox([0])):
+    energy = scf.run().energy
 print(f"THC-RHF energy: {energy:.10f}")
 assert np.isclose(energy, -76.0263348305, rtol=0, atol=1e-8)
