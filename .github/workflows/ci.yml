@@ -117,8 +117,21 @@ jobs:
         with:
           files: '*.whl'
 
-  cleanup:
+  # tcx CI on this machine installs the latest main wheels from here.
+  store-wheels:
     needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    steps:
+      - name: Replace the shared main wheels
+        run: |
+          store=/data/actions-cache/wheels/libterachem-py-main
+          rm -rf "$store.tmp" && mkdir -p "$store.tmp"
+          cp "$WORK"/libterachem-py/dist/*.whl "$WORK"/libterachem-py-rt/dist/*.whl "$store.tmp"/
+          rm -rf "$store" && mv "$store.tmp" "$store"
+
+  cleanup:
+    needs: [test, store-wheels]
     if: always()
     runs-on: self-hosted
     steps:
