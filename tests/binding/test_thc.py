@@ -16,6 +16,7 @@ from terachem_box.types.thcfitbox import (
     THCFitBoxGridPruneMode,
     THCFitBoxMethod,
     THCFitBoxParams,
+    THCFitBoxZSolver,
 )
 from terachem_util.context import use
 from terachem_util.grid import build_dft_grid, build_thc_grid
@@ -102,6 +103,18 @@ THC_Z_CASES = dict(
 # fmt: on
 
 
+def _reference_params() -> THCFitBoxParams:
+    """Old default params"""
+    params = THCFitBoxParams()
+    params.set_defaults()
+    params.GridPruneMode = THCFitBoxGridPruneMode.NONE
+    params.GridPruneCholeskyPanelSize = 1
+    params.GridPruneLocalCholeskyPreprune = 0
+    params.ZSolver = THCFitBoxZSolver.Z_SOLVER_PSEUDOINV
+    params.PQ_inv_thre = 1e-12
+    return params
+
+
 @contextmanager
 def _thc_basis_context():
     mol = System.from_str(MOLECULE)
@@ -172,8 +185,7 @@ def _init_grid(prep_key: str, mol: System, bi: BasisInfo, params: THCFitBoxParam
 )
 def test_thc_x_properties(prep_key, ref_npoints, ref_nao, ref_x_fro):
     """X is (npoints, nao) with correct shape, finite entries, positive Frobenius norm, and matches reference values (x_fro)."""
-    params = THCFitBoxParams()
-    params.set_defaults()
+    params = _reference_params()
     with _thc_basis_context() as (mol, bi):
         npoints, nao = _init_grid(prep_key, mol, bi, params)
         x = np.zeros((npoints, nao), dtype=np.float64)
@@ -189,8 +201,7 @@ def test_thc_x_properties(prep_key, ref_npoints, ref_nao, ref_x_fro):
 )
 def test_thc_z_properties(prep_key, z_method, ref_npoints, ref_z_fro, ref_z_trace):
     """Z is (npoints, npoints) symmetric, positive semi-definite, finite, and matches reference values (z_fro, z_trace)."""
-    params = THCFitBoxParams()
-    params.set_defaults()
+    params = _reference_params()
     params.method = z_method
     if prep_key == "dft_pruned":
         params.GridPruneIncludeAux = (

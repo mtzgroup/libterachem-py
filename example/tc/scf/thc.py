@@ -33,4 +33,4 @@ scf = SCF(
 with use(gpubox([0])):
     energy = scf.run().energy
 print(f"THC-RHF energy: {energy:.10f}")
-assert np.isclose(energy, -76.0263348305, rtol=0, atol=1e-8)
+assert np.isclose(energy, -76.0263348157, rtol=0, atol=1e-7)

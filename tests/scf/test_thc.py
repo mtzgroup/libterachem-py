@@ -1,5 +1,5 @@
 from tc.scf.scf import SCF
-from tc.scf.hf import rhf, uhf
+from tc.scf.hf import rhf
 from tc.scf.dft import rks, functional
 from tc.scf.converger import DIIS
 from terachem_util.integral import (
@@ -13,13 +13,13 @@ from terachem_util.integral.thcfitbox import THCIntegralWrapper
 from terachem_util.thc import fit_thc, thcfit_default_params, dft_grid, rdvr_grid
 from terachem_util.system import System
 from terachem_util.linalg import asarray
+from terachem_box.types.thcfitbox import THCFitBoxGridPruneMode
 
 import numpy as np
 import pytest
 
 
 WATER = System.from_str("O 0 0 0\nH 0 -1.4 1.1\nH 0 1.4 1.1", unit="Bohr")
-O2 = System.from_str("O 0 0 0\nO 0 0 2.26767", unit="Bohr").with_(spinmult=3)
 OPTS = IntOptions(thre_all=1e-14).double()
 BASIS = ("cc-pvdz", "cc-pvdz-ri")
 
@@ -32,12 +32,15 @@ def water_density():
 
 @pytest.fixture(scope="module")
 def water_fit():
+    # The pseudoinverse on the unpruned grid keeps |Z| ~ 1, so rounding stays below the tight checks below
+    params = thcfit_default_params()
+    params.GridPruneMode = THCFitBoxGridPruneMode.NONE
     with use_integral(WATER, BASIS, opts=OPTS) as iw:
         x, z = fit_thc(
             iw.system,
             iw.bi,
             dft_grid(0),
-            thcfit_default_params(),
+            params,
             pq_thre=iw.opts.pq_thre,
         )
     return x, z, THCIntegralWrapper(asarray(x), asarray(z))
@@ -109,14 +112,16 @@ def test_thc_jk_vs_df(water_fit, water_density):
     assert np.max(np.abs(kt - kd)) < 1e-5
 
 
+# References average the energy over rigid translations (grid pruning may fluctuate)
 # fmt: off
 SCF_CASES = dict(
     #             mol,   method,                           grid,                       terms, energy
-    rhf_dft_jk  =(WATER, rhf,                              dft_grid(0),                "jk",  -76.0283113697),
-    rhf_dft_j   =(WATER, rhf,                              dft_grid(0),                "j",   -76.0295552737),
-    rhf_rdvr_jk =(WATER, rhf,                              rdvr_grid("cc-pvdz-rdvr3"), "jk",  -75.9929103800),
-    uhf_dft_jk  =(O2,    uhf,                              dft_grid(0),                "jk", -149.6323797268),
-    rks_b3lyp_jk=(WATER, lambda: rks(functional("b3lyp")), dft_grid(0),                "jk",  -76.4224267208),
+    rhf_dft_jk  =(WATER, rhf,                              dft_grid(0),                "jk",  -76.0283102920),
+    rhf_dft_j   =(WATER, rhf,                              dft_grid(0),                "j",   -76.0295540832),
+    rhf_rdvr_jk =(WATER, rhf,                              rdvr_grid("cc-pvdz-rdvr3"), "jk",  -75.9927703235),
+    # Pruning scatters plain-THC O2 by ~1e-5, so pruned UHF is covered by test_anchored.py instead
+    # uhf_dft_jk  =(O2,    uhf,                              dft_grid(0),                "jk", -149.6323813417),
+    rks_b3lyp_jk=(WATER, lambda: rks(functional("b3lyp")), dft_grid(0),                "jk",  -76.4224254921),
 )
 # fmt: on
 
@@ -134,7 +139,7 @@ def test_thc_scf(mol, method, grid, terms, energy):
         converger=DIIS(conv_thre=1e-9),
     ).run()
     assert r.converged
-    np.testing.assert_allclose(r.energy, energy, rtol=1e-6, atol=0)
+    np.testing.assert_allclose(r.energy, energy, rtol=0, atol=5e-6)
 
 
 def test_thc_preserves_xc_grid(water_density):

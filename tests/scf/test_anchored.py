@@ -15,23 +15,24 @@ O2 = System.from_str("O 0 0 0\nO 0 0 2.26767", unit="Bohr").with_(spinmult=3)
 OPTS = IntOptions(thre_all=1e-14)
 BASIS = ("cc-pvdz", "cc-pvdz-ri")
 
+# References average the energy over rigid translations (grid pruning may fluctuate)
 # fmt: off
 ANCHORED_CASES = dict(
-    #             mol,   method,                            grid,                       energy
-    # exact -76.0273238612, plain THC +3.4e-2
-    rhf_rdvr    =(WATER, rhf,                               rdvr_grid("cc-pvdz-rdvr3"), -76.0271099639),
+    #             mol,   method,                            grid,                       energy,          atol
+    # exact -76.0273238612, plain THC +3.5e-2
+    rhf_rdvr    =(WATER, rhf,                               rdvr_grid("cc-pvdz-rdvr3"), -76.0272047492,  1e-7),
     # exact -76.4204550736, plain THC -2.0e-3
-    rks_b3lyp   =(WATER, lambda: rks(functional("b3lyp")),  dft_grid(0),                -76.4204904519),
+    rks_b3lyp   =(WATER, lambda: rks(functional("b3lyp")),  dft_grid(0),                -76.4204904463,  1e-7),
     # exact -149.6308664177, plain THC -1.5e-3
-    uhf         =(O2,    uhf,                               dft_grid(0),                -149.6307339318),
+    uhf         =(O2,    uhf,                               dft_grid(0),                -149.6307338254, 1e-6),
 )
 # fmt: on
 
 
 @pytest.mark.parametrize(
-    "mol,method,grid,energy", ANCHORED_CASES.values(), ids=ANCHORED_CASES.keys()
+    "mol,method,grid,energy,atol", ANCHORED_CASES.values(), ids=ANCHORED_CASES.keys()
 )
-def test_anchored_thc(mol, method, grid, energy):
+def test_anchored_thc(mol, method, grid, energy, atol):
     layers = [use_thc_for(grid)]
     # The first cycle sees the exact Fock of the SAD density
     e_exact = run(mol, method(), sad_guess, [], 1).energy
@@ -41,7 +42,7 @@ def test_anchored_thc(mol, method, grid, energy):
     for incremental in (True, False):
         r = run(mol, method(), sad_guess, layers, 100, incremental, anchored=True)
         assert r.converged
-        assert r.energy == pytest.approx(energy, abs=1e-7)
+        assert r.energy == pytest.approx(energy, abs=atol)
 
 
 def test_anchored_hcore_guess():

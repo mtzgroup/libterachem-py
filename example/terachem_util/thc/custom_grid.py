@@ -50,7 +50,7 @@ with (
 x_norm, z_norm, z_trace = np.linalg.norm(x), np.linalg.norm(z), np.trace(z)
 print(f"Points after pruning: {npt}")
 print(f"|X|={x_norm:.10f}  |Z|={z_norm:.6f}  tr Z={z_trace:.6f}")
-assert npt == 219
-assert np.isclose(x_norm, 7.937294098186498, rtol=1e-8)
-assert np.isclose(z_norm, 1872437.5727992319, rtol=1e-5)
-assert np.isclose(z_trace, 2957611.3499350008, rtol=1e-5)
+assert npt == 218
+assert np.isclose(x_norm, 7.937293928888, rtol=1e-8)
+assert np.isclose(z_norm, 2.090223336543e8, rtol=1e-5)
+assert np.isclose(z_trace, 2.141073592882e8, rtol=1e-5)
