@@ -6,10 +6,10 @@ from clang.cindex import Token
 
 from .function import Function, parse_function
 from .klass import Class, parse_class
-from .util import SupportsNext, m, n, clean_docs
+from .util import SupportsNext, m, n, clean_docs, skip_block, skip_declaration
 
 from pathlib import Path
-from typing import Generator
+from collections.abc import Generator
 
 __all__ = ["extract_all_signatures"]
 
@@ -53,18 +53,15 @@ def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None
                 t = n(tokens)
                 assert t
                 ns = t.spelling
+                assert m(n(tokens), "PUNCTUATION", "{")
                 if ns in NAMESPACE_BLACKLIST:
-                    t = skip_block(tokens)
-                    continue
-                namespace_stack.append(ns)
-                assert m((t := n(tokens)), "PUNCTUATION", "{")
+                    skip_block(tokens)
+                else:
+                    namespace_stack.append(ns)
                 t = n(tokens)
             case "KEYWORD" if t.spelling == "struct":
+                skip_declaration(tokens)
                 t = n(tokens)
-                t = n(tokens)
-                if t and t.spelling == "{":
-                    t = skip_block(tokens)
-                continue
             case "PUNCTUATION" if t.spelling == "}":
                 if namespace_stack:
                     namespace_stack.pop()
@@ -74,13 +71,6 @@ def parse(tokens: SupportsNext[Token]) -> Generator[Function | Class, None, None
                 t = n(tokens)
             case _:
                 t = n(tokens)
-
-
-def skip_block(tokens: SupportsNext[Token]) -> Token | None:
-    while (t := n(tokens)) is not None:
-        if m(t, "PUNCTUATION", "}"):
-            break
-    return n(tokens)
 
 
 def extract_all_signatures(fname: Path | str) -> tuple[list[Function], list[Class]]:

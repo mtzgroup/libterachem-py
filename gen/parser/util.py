@@ -46,6 +46,23 @@ def m(t: Token | None, name: str, spelling: str | None = None) -> TypeGuard[Toke
     return True
 
 
+def skip_block(tokens: SupportsNext[Token]) -> None:
+    """Consume tokens through the `}` matching an already consumed `{`."""
+    depth = 1
+    while depth and (t := n(tokens)) is not None:
+        if m(t, "PUNCTUATION", "{"):
+            depth += 1
+        elif m(t, "PUNCTUATION", "}"):
+            depth -= 1
+
+
+def skip_declaration(tokens: SupportsNext[Token]) -> None:
+    """Consume tokens through the declaration's `;`, skipping any `{...}` body."""
+    while (t := n(tokens)) is not None and not m(t, "PUNCTUATION", ";"):
+        if m(t, "PUNCTUATION", "{"):
+            skip_block(tokens)
+
+
 def clean_docs(docs: list[str]) -> list[str]:
     def clean_line(line: str) -> str:
         for x in COMMENT_PREFIX:

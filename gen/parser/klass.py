@@ -2,7 +2,7 @@ from clang.cindex import Token
 from attrs import Factory, define
 
 from .function import Function, parse_function
-from .util import SupportsNext, m, n, Peekable, clean_docs
+from .util import SupportsNext, m, n, Peekable, clean_docs, skip_declaration
 
 
 @define
@@ -34,36 +34,36 @@ def parse_class(tokens: SupportsNext[Token]) -> Class:
     assert m(n(tokens), "PUNCTUATION", "{")
 
     current_public = False
+    current_docs = []
     tokens = Peekable(tokens)
     while (t := n(tokens)) is not None:
         if m(t, "PUNCTUATION", "}"):
             assert m(n(tokens), "PUNCTUATION", ";")
             break
-        if m(t, "KEYWORD", "public"):
-            current_public = True
+        if m(t, "KEYWORD", "public") or m(t, "KEYWORD", "private"):
+            current_public = t.spelling == "public"
             assert m(n(tokens), "PUNCTUATION", ":")
-            t = n(tokens)
-        elif m(t, "KEYWORD", "private"):
-            current_public = False
-            assert m(n(tokens), "PUNCTUATION", ":")
-            t = n(tokens)
+            current_docs = []
+            continue
+        if m(t, "COMMENT"):
+            current_docs.append(t.spelling)
+            continue
+        docs, current_docs = current_docs, []
+        if m(t, "KEYWORD", "class") or m(t, "KEYWORD", "struct"):  # nested type
+            skip_declaration(tokens)
+            continue
         if not current_public:
             continue
 
-        tokens._next = t
-        current_docs = []
-        while m(tokens.peek(), "COMMENT"):
-            current_docs.append(next(tokens).spelling)
-        is_static = False
-        if m(tokens.peek(), "KEYWORD", "static"):
-            next(tokens)
-            is_static = True
+        is_static = m(t, "KEYWORD", "static")
+        if not is_static:
+            tokens._next = t
         fn = parse_function(tokens)
         mt = Method(
             return_type=fn.return_type,
             name=fn.name,
             args=fn.args,
-            docs=clean_docs(current_docs),
+            docs=clean_docs(docs),
             is_static=is_static,
         )
         k.methods.append(mt)
