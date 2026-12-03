@@ -1581,6 +1581,8 @@ packages:
   - attrs
   - numpy
   - scipy
+  - libterachem-py-rt-cu12==2026.9.0 ; extra == 'cu12'
+  - libterachem-py-rt-cu13==2026.9.0 ; extra == 'cu13'
   requires_python: '>=3.12'
 - pypi: https://files.pythonhosted.org/packages/24/25/1de2678b631f5a49215c6c96fff41ba892b0a34df68d6d80292b1b48aa7f/pytest-9.1.1-py3-none-any.whl
   name: pytest

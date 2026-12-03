@@ -18,6 +18,10 @@ classifiers = [
 ]
 dependencies = ["attrs", "numpy", "scipy"]
 
+[project.optional-dependencies]
+cu12 = ["libterachem-py-rt-cu12==2026.9.0"]
+cu13 = ["libterachem-py-rt-cu13==2026.9.0"]
+
 [tool.meson-python]
 limited-api = true # abi3
 

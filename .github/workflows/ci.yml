@@ -35,6 +35,16 @@ jobs:
           repository: mtzgroup/libterachem-py-rt
           token: ${{ secrets.LIBTCPYPAT }}
           path: libterachem-py-rt
+      - name: Check the tag against the versions
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          for f in libterachem-py/meson.build libterachem-py-rt/meson.build; do
+            grep -q "^  version: '$v'," $f || { echo "$f is not at version $v" >&2; exit 1; }
+          done
+          if grep -o 'libterachem-py-rt-cu[0-9]*==[^"]*' libterachem-py/pyproject.toml | cut -d= -f3 | grep -vxF "$v"; then
+            echo "pyproject.toml: the runtime pins above are not at version $v" >&2; exit 1
+          fi
       - name: Move to scratch
         run: |
           mkdir -p "$WORK"
@@ -71,11 +81,6 @@ jobs:
         if: matrix.cuda == env.CUDA_MAJOR_MIN
         working-directory: /_work/libterachem-py
         run: ./build.sh ../libterachem-py-rt/build/cu$CUDA_MAJOR_MIN
-      - uses: actions/upload-artifact@v7
-        if: matrix.cuda == env.CUDA_MAJOR_MIN
-        with:
-          name: wheel
-          path: /_work/libterachem-py/dist/*.whl
 
   test:
     needs: build
@@ -108,14 +113,24 @@ jobs:
   release:
     needs: test
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: wheel
+      - name: Collect the wheels
+        run: |
+          out="$WORK/release" && mkdir -p "$out"
+          cp "$WORK"/libterachem-py/dist/*.whl "$WORK"/libterachem-py-rt/dist/*.whl "$out"/
+          for w in "$out"/*.whl; do unzip -p "$w" '*.dist-info/METADATA' > "$w.metadata"; done
+          {
+            echo "Built from TeraChem commit $(git -C "$WORK/terachem" rev-parse HEAD)"
+          } > "$out/notes.md"
       - uses: softprops/action-gh-release@v3
         with:
-          files: '*.whl'
+          files: ${{ env.WORK }}/release/*.whl*
+          body_path: ${{ env.WORK }}/release/notes.md
+      - name: Refresh the mtzgroup/whl index
+        run: |
+          curl -fsS -X POST https://api.github.com/repos/mtzgroup/whl/actions/workflows/pages.yml/dispatches \
+            -H 'Authorization: Bearer ${{ secrets.LIBTCPYPAT }}' -d '{"ref": "main"}'
 
   # tcx CI on this machine installs the latest main wheels from here.
   store-wheels:
@@ -131,7 +146,7 @@ jobs:
           rm -rf "$store" && mv "$store.tmp" "$store"
 
   cleanup:
-    needs: [test, store-wheels]
+    needs: [test, release, store-wheels]
     if: always()
     runs-on: self-hosted
     steps:
