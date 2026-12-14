@@ -16,8 +16,8 @@ if TYPE_CHECKING:
 
 
 # Angular momentum mapping
-ANGL_INT_TO_LETTER = {0: "s", 1: "p", 2: "d", 3: "f", 4: "g", 5: "h"}
-ANGL_LETTER_TO_INT = {"s": 0, "p": 1, "d": 2, "f": 3, "g": 4, "h": 5}
+ANGL_INT_TO_LETTER = {0: "s", 1: "p", 2: "d", 3: "f", 4: "g", 5: "h", 6: "i"}
+ANGL_LETTER_TO_INT = {"s": 0, "p": 1, "d": 2, "f": 3, "g": 4, "h": 5, "i": 6}
 # AO basis: up to d by default; up to f when COMPILE_INCLUDE_F=1
 MAX_ANGMOM_AO = 3 if environ.get("COMPILE_INCLUDE_F", "") else 2
 # Aux basis: up to g by default; up to h when COMPILE_INCLUDE_F=1
