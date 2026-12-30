@@ -23,6 +23,20 @@ The editable install rebuilds on import. Editing `meson.build` (e.g. adding a bo
 
 To build the distributable `manylinux`, `abi3` wheel against a `libterachem-py-rt` build dir, run `./build.sh <rt-build-dir>` inside the `mtzgroup/libtcpy-rt-build` image (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
+### Releasing
+
+A release ships `libterachem-py` with the `libterachem-py-rt` wheels built from `libterachem-py-rt` `main` and TeraChem `develop`, all at matching versions:
+
+1. Set that version in `meson.build`, in the `libterachem-py-rt-cu*` pins in `pyproject.toml`, and in `libterachem-py-rt`'s `meson.build`.
+2. Tag and push, e.g.:
+
+   ```bash
+   git tag v2026.9.0
+   git push origin main v2026.9.0
+   ```
+
+CI then builds, tests, pushes the tagged commit to the public mirror's `main`, attaches the wheels to the release on the mirror, and refreshes the [package index](https://github.com/mtzgroup/whl).
+
 ### `LibTeraChem.jl`
 
 `pixi run meson compile -C <builddir> gen-jl` regenerates the Julia bindings into `$LIBTCJL_BASE` for the boxes without hand-written type bindings.

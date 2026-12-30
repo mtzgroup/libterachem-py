@@ -8,10 +8,12 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   WORK: /data/actions-scratch/${{ github.run_id }}
+  # public mirror
+  PUBLIC: mtzgroup/libterachem-py
 
 defaults:
   run:
@@ -24,6 +26,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: libterachem-py
+          # full history for the mirror push, without this repo's token shadowing the mirror's
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/checkout@v7
         with:
           repository: mtzgroup/terachem
@@ -61,6 +66,7 @@ jobs:
       matrix:
         cuda: [12, 13]
     runs-on: [self-hosted, 2gpus]
+    timeout-minutes: 720
     container:
       image: mtzgroup/libtcpy-rt-build:cu${{ matrix.cuda }}
       options: --user ${{ vars.RUNNER_UID_GID }}
@@ -123,8 +129,13 @@ jobs:
           {
             echo "Built from TeraChem commit $(git -C "$WORK/terachem" rev-parse HEAD)"
           } > "$out/notes.md"
+      - name: Sync the public mirror
+        working-directory: ${{ env.WORK }}/libterachem-py
+        run: git push --atomic "https://x-access-token:${{ secrets.LIBTCPYPAT }}@github.com/$PUBLIC" "$GITHUB_SHA:refs/heads/main" "refs/tags/$GITHUB_REF_NAME"
       - uses: softprops/action-gh-release@v3
         with:
+          repository: ${{ env.PUBLIC }}
+          token: ${{ secrets.LIBTCPYPAT }}
           files: ${{ env.WORK }}/release/*.whl*
           body_path: ${{ env.WORK }}/release/notes.md
       - name: Refresh the mtzgroup/whl index
